@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: latemeter
+  # Same .env as Docker Compose, so the password lives in one place.
+  config:
+    import: optional:file:.env[.properties]
+  datasource:
+    url: jdbc:postgresql://localhost:5432/${POSTGRES_DB:latemeter}
+    username: ${POSTGRES_USER:latemeter}
+    password: ${POSTGRES_PASSWORD}
+  flyway:
+    locations: classpath:db/migration
+  jackson:
+    time-zone: Europe/Sofia
+
+latemeter:
+  # GTFS times are local Sofia time.
+  time-zone: Europe/Sofia
+  # Lines are identified by number AND vehicle type: tram 5 and trolleybus 5 differ.
+  # Adding a line = one more entry here + restart.
+  tracked-lines:
+    - { number: "604", type: BUS }
+    - { number: "280", type: BUS }
+    - { number: "305", type: BUS }
+    - { number: "11",  type: TRAM }
+    - { number: "20",  type: TRAM }
+    - { number: "22",  type: TRAM }
+    - { number: "5",   type: TROLLEYBUS }
+    - { number: "6",   type: TROLLEYBUS }
+    - { number: "7",   type: TROLLEYBUS }
