@@ -17,6 +17,7 @@
 *.ear
 *.zip
 !/src/main/resources/demo/*.zip
+!/src/test/resources/gtfs/*.zip
 *.tar.gz
 *.rar
 

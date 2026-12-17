@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import com.latemeter.data.repository.StopTimeRepository;
 import com.latemeter.data.repository.inmemory.InMemoryDatabase.StopTimeKey;
@@ -36,6 +37,14 @@ public final class InMemoryStopTimeRepository implements StopTimeRepository {
 	@Override
 	public Optional<StopTime> find(int tripId, int stopSequence) {
 		return Optional.ofNullable(db.stopTimes.get(new StopTimeKey(tripId, stopSequence)));
+	}
+
+	@Override
+	public List<StopTime> findByTrips(Set<Integer> tripIds) {
+		return db.stopTimes.values().stream()
+				.filter(st -> tripIds.contains(st.tripId()))
+				.sorted(Comparator.comparingInt(StopTime::tripId).thenComparingInt(StopTime::stopSequence))
+				.toList();
 	}
 
 	@Override

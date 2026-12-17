@@ -49,9 +49,15 @@ examples – Spring Boot 4.x and Spring 7.x are new.
 - Patterns: https://refactoring.guru/design-patterns
 
 ## Agreed details
-- Day type: WEEKEND if the service runs only on Saturday and/or Sunday,
-  otherwise WEEKDAY.
+- Day type: WEEKEND if more than half of the service's dates are Saturday or
+  Sunday, otherwise WEEKDAY. Steps 6–8 take it from the trip, not from the date.
+- Import at startup and daily at 04:30 (ЦГМ publishes at about 03:30), in one
+  transaction. Only tracked lines that have trips, and only services that run in
+  the next 7 days and have more than one date. So no delays are recorded on days
+  with a one-day timetable (31 Dec, 1 Jan) – note it in the README.
 - Re-import: update and add; a trip missing from the new timetable → active=false.
+  No V2 migration: ЦГМ does not change the times of a trip_id (12 editions checked,
+  0 changed times). If it ever does, or a stop is missing, the import logs a warning.
 - A tracked line missing from the timetable: warning in the log, continue.
 - If GTFS cannot be downloaded, the ZIP is empty, or it has none of the tracked
   lines – the import stops and deactivates nothing.
@@ -98,4 +104,4 @@ examples – Spring Boot 4.x and Spring 7.x are new.
   No session details – the code history is in Git.
 
 ## Progress
-Step 3 of 10 is done; next is step 4 (GTFS import). Details: docs/STATUS.md
+Step 4 of 10 is done; next is step 5 (real-time adapter and collection). Details: docs/STATUS.md

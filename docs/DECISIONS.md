@@ -27,10 +27,9 @@ why. Code-level details are in the Git history.
   Reason: it is temporary state; a restart loses at most one arrival.
 
 ## Rules agreed before the import and the analysis
-- **Day type is a column in trips: WEEKEND if the service runs only on Saturday
-  and/or Sunday, otherwise WEEKDAY.**
-  Rejected: copying the GTFS calendar tables. Limitation: a public holiday on a
-  weekday counts as a weekday.
+- **Day type is a column in trips.**
+  Rejected: copying the GTFS calendar tables. The rule that decides the type was
+  changed in step 4.
 - **A re-import updates and adds; a trip missing from the new timetable becomes
   inactive.** This replaces the E/R document, which says the timetable tables
   "are replaced". Reason: observations point to the old rows.
@@ -102,3 +101,46 @@ why. Code-level details are in the Git history.
 - **The API returns data and error codes (e.g. NOT_ENOUGH_DATA), not sentences.**
   Rejected: ready-made text from the API. Reason: the page translates the codes,
   so all translations are in one place and the API does not depend on the language.
+
+## 2026-12-17 – Step 4: check of the real GTFS feed
+Compared 12 editions: 4 June, ten from 6 to 17 December (Mobility Database,
+mdb-2848) and the current one of 17 December.
+
+| Tracked lines | Trips kept with the same trip_id | Changed times | Changed or missing stops |
+|---|---|---|---|
+| 6 Dec → 17 Dec | 3345 of 3345 | 0 | 0 |
+| 4 June → 17 Dec | 1236 of 3448 | 0 | 0 |
+
+Every trip_id ends with its service_id, so a new timetable seems to get new trip
+ids. This is a conclusion from the data, not a promise by ЦГМ.
+
+- **No V2 migration: the scheduled time is not copied into arrival_observations.**
+  Rejected: a scheduled time column there. Reason: it would duplicate data and break
+  third normal form because of a case that was not found. If a known trip ever comes
+  with a changed time or without a stop, the import logs a warning.
+- **Day type: WEEKEND if more than half of the service's dates are Saturday or
+  Sunday, otherwise WEEKDAY; the analysis takes it from the trip, not from the date.**
+  Rejected: "only on Saturday and/or Sunday". Reason: weekend services also run on
+  public holidays such as 24 and 25 December, so every trip would become WEEKDAY.
+  For the tracked lines the weekend share is either 0% or 89–92%. This replaces the
+  limitation in the E/R document that a holiday counts as a weekday.
+- **Only services that run in the next 7 days and have more than one date are
+  imported.** Reason: the feed also holds future and one-day timetables, which would
+  appear on top of each other (4879 trips for the tracked lines, 3119 after the
+  filter). Limitation: no delays are recorded on days with a one-day timetable
+  (31 December for some lines, 1 January for all of them).
+- **The import runs at startup and every day at 04:30.** Reason: ЦГМ publishes the
+  timetable at about 03:30, and the 7-day window has to move.
+- **A line without trips is not imported.** Reason: the feed has a second, empty
+  trolleybus 6 (TB33).
+
+## 2026-12-17 – Step 4: import
+- **The whole file is read and checked before the transaction starts; all changes
+  are then made in one transaction.** Rejected: one transaction around the download
+  too. Reason: it would hold a database connection while waiting for the network.
+- **A failed import is logged and the application keeps running.** Reason: the last
+  successfully imported timetable is still usable.
+- **The CSV files are read by a small class of our own.** Rejected: a CSV library.
+  Reason: only quoted fields are needed, and it is about 100 lines with tests.
+- **calendar.txt stops the import with an error.** Reason: ЦГМ uses only
+  calendar_dates.txt; ignoring a new calendar.txt would silently lose trips.

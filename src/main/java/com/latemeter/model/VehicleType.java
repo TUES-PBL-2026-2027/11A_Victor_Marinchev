@@ -7,8 +7,7 @@ public enum VehicleType {
 	BUS, TROLLEYBUS, TRAM, METRO;
 
 	/**
-	 * Only the standard route_type values from the GTFS specification for now; which
-	 * ones the Sofia feed really uses is still to be checked.
+	 * These are the only route_type values in the Sofia feed (checked in December 2026).
 	 *
 	 * @return empty for a type the project does not track (e.g. rail), so that the
 	 *         import can skip the line instead of stopping

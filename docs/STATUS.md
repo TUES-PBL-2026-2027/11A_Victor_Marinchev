@@ -1,8 +1,8 @@
 # LateMeter – status
-Last updated: 2026-12-17, after step 3
+Last updated: 2026-12-17, after step 4
 
-The foundation is ready: the database, the delay rules and the storage. The
-program does not collect or show any data yet.
+The program keeps the official timetable of nine lines up to date in its database.
+It does not record or show delays yet.
 
 Before the first run, copy `.env.example` to `.env` and set a password.
 
@@ -12,7 +12,15 @@ Before the first run, copy `.env.example` to `.env` and set a password.
 PostgreSQL runs in Docker, and the application creates its five tables by itself
 the first time it starts: four for the timetable and one for the history of
 arrivals. Try it with `docker compose up -d`, then `./mvnw spring-boot:run`. The
-tables are still empty; the timetable import (step 4) will fill them.
+timetable tables are filled at startup; arrivals will come with step 5.
+
+### Importing the official timetable
+At startup and every day at 04:30 the program downloads the timetable published by
+the Sofia Urban Mobility Centre and stores the nine tracked lines: about 3,100 trips
+and 400 stops. If the download fails or the file is damaged, the stored timetable
+stays as it was. Try it with `./mvnw spring-boot:run`: after about 20 seconds the
+log shows "Timetable import finished" with the numbers. Special one-day timetables,
+such as the one for 1 January, are left out.
 
 ### Measuring a delay
 Given a scheduled time and the real moment of arrival, the program computes the
@@ -33,8 +41,8 @@ marked inactive instead of deleted, so the history is kept. Try it against the
 real database with `docker compose up -d`, then `./mvnw verify -Pit`.
 
 ### Automated tests
-`./mvnw test` runs 52 tests in a few seconds, without a database or internet
-access once the libraries are downloaded. `./mvnw verify -Pit` also runs 13
+`./mvnw test` runs 75 tests in a few seconds, without a database or internet
+access once the libraries are downloaded. `./mvnw verify -Pit` also runs 15
 integration tests against PostgreSQL, in a separate schema, so collected data is
 not touched.
 
@@ -44,7 +52,6 @@ and pull request. The results are in the Actions tab of the repository. The
 integration tests run only locally, to keep CI fast and simple.
 
 ## Not yet implemented
-- Import of the official timetable (step 4)
 - Automatic recording of delays from the real-time data (step 5)
 - Statistics for a line by hour, for weekdays and weekends (steps 6–8)
 - Realistic timetable for a stop (steps 6–8)

@@ -1,0 +1,228 @@
+package com.latemeter.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.transaction.support.TransactionOperations;
+
+import com.latemeter.data.feed.GtfsZip;
+import com.latemeter.data.feed.InvalidScheduleException;
+import com.latemeter.data.repository.inmemory.InMemoryDatabase;
+import com.latemeter.data.repository.inmemory.InMemoryRouteRepository;
+import com.latemeter.data.repository.inmemory.InMemoryStopRepository;
+import com.latemeter.data.repository.inmemory.InMemoryStopTimeRepository;
+import com.latemeter.data.repository.inmemory.InMemoryTripRepository;
+import com.latemeter.model.DayType;
+import com.latemeter.model.LineKey;
+import com.latemeter.model.ServiceTime;
+import com.latemeter.model.Stop;
+import com.latemeter.model.Trip;
+import com.latemeter.model.VehicleType;
+
+class ScheduleImportServiceTest {
+
+	private static final LocalDate TODAY = LocalDate.of(2026, 12, 17);
+	private static final LineKey BUS_604 = new LineKey("604", VehicleType.BUS);
+	private static final LineKey TROLLEYBUS_6 = new LineKey("6", VehicleType.TROLLEYBUS);
+	private static final LineKey TRAM_20 = new LineKey("20", VehicleType.TRAM);
+
+	@TempDir
+	private Path folder;
+
+	private final InMemoryDatabase db = new InMemoryDatabase();
+	private final InMemoryStopRepository stops = new InMemoryStopRepository(db);
+	private final InMemoryTripRepository trips = new InMemoryTripRepository(db);
+	private final InMemoryStopTimeRepository stopTimes = new InMemoryStopTimeRepository(db);
+
+	@Test
+	void importsOnlyTrackedLinesAndTheirStops() {
+		ImportReport report = importOn(TODAY, GtfsZip.small());
+
+		assertEquals(new ImportReport(2, 3, 2, 6, 0, List.of(TRAM_20), List.of(), List.of()), report);
+		assertTrue(trip("604-WEEKDAY").active());
+		assertTrue(trips.findByGtfsTripId("1-WEEKDAY").isEmpty());
+		assertEquals(List.of(), stops.findByCode("0003"));
+	}
+
+	@Test
+	void trackedLineWithoutTripsIsSkippedAndReportedAsMissing() {
+		GtfsZip withoutTrolleybusTrips = GtfsZip.small().replace("trips.txt", "6-NIGHT,TB6", "6-NIGHT,A1");
+
+		ImportReport report = importOn(TODAY, withoutTrolleybusTrips);
+
+		assertEquals(1, report.lines());
+		assertTrue(report.missingLines().contains(TROLLEYBUS_6));
+	}
+
+	@Test
+	void dayTypeFollowsTheMajorityOfTheServiceDates() {
+		importOn(TODAY, GtfsZip.small());
+
+		assertEquals(DayType.WEEKDAY, trip("604-WEEKDAY").dayType());
+		// The weekend service also runs on Friday, 25 Dec.
+		assertEquals(DayType.WEEKEND, trip("604-WEEKEND").dayType());
+	}
+
+	@Test
+	void oneDayAndDistantServicesAreNotImported() {
+		importOn(TODAY, GtfsZip.small());
+
+		assertTrue(trips.findByGtfsTripId("604-ONE-DAY").isEmpty());
+		assertTrue(trips.findByGtfsTripId("604-SPRING").isEmpty());
+	}
+
+	@Test
+	void serviceMustRunFromTodayToSixDaysAhead() {
+		LocalDate springStart = LocalDate.of(2027, 3, 24);
+		GtfsZip zip = GtfsZip.small().replace("calendar_dates.txt", "WD,20261223,1", "WD,20270320,1");
+
+		importOn(springStart.minusDays(7), zip);
+		assertTrue(trips.findByGtfsTripId("604-SPRING").isEmpty());
+
+		importOn(springStart.minusDays(6), zip);
+		assertTrue(trip("604-SPRING").active());
+
+		importOn(springStart.plusDays(1), zip);
+		assertTrue(trip("604-SPRING").active());
+	}
+
+	@Test
+	void repeatedImportUpdatesInsteadOfDuplicating() {
+		importOn(TODAY, GtfsZip.small());
+		int tripId = trip("604-WEEKDAY").id();
+		Stop stop = stops.findByCode("0001").get(0);
+
+		ImportReport report = importOn(TODAY, GtfsZip.small()
+				.replace("trips.txt", "604-WEEKDAY,A91,WD,ГАРА ИСКЪР", "604-WEEKDAY,A91,WD,ДРУЖБА")
+				.replace("stops.txt", "НДК", "НДК 2"));
+
+		assertEquals(new ImportReport(2, 3, 2, 6, 0, List.of(TRAM_20), List.of(), List.of()), report);
+		assertEquals(tripId, trip("604-WEEKDAY").id());
+		assertEquals("ДРУЖБА", trip("604-WEEKDAY").headsign());
+		assertEquals(List.of(stop.id()), stops.findByCode("0001").stream().map(Stop::id).toList());
+		assertEquals("НДК 2", stops.findByCode("0001").get(0).name());
+		assertEquals(2, stopTimes.findActiveByStop(stop.id(), DayType.WEEKDAY).size());
+	}
+
+	@Test
+	void tripMissingFromTheNewTimetableBecomesInactive() {
+		importOn(TODAY, GtfsZip.small());
+
+		ImportReport report = importOn(TODAY, GtfsZip.small().replace("trips.txt", "604-WEEKEND,A91", "604-WEEKEND,A1"));
+
+		assertEquals(1, report.deactivatedTrips());
+		assertFalse(trip("604-WEEKEND").active());
+		assertTrue(trip("604-WEEKDAY").active());
+	}
+
+	@Test
+	void changedTimeOfKnownTripIsReported() {
+		importOn(TODAY, GtfsZip.small());
+
+		ImportReport report = importOn(TODAY, GtfsZip.small()
+				.replace("stop_times.txt", "604-WEEKDAY,08:10:00", "604-WEEKDAY,08:12:00"));
+
+		assertEquals(List.of("604-WEEKDAY"), report.tripsWithChangedTimes());
+		assertEquals(List.of(), report.tripsWithMissingStops());
+		assertEquals(ServiceTime.parse("08:12:00"), arrival("604-WEEKDAY", 2));
+	}
+
+	@Test
+	void knownTripWithoutOneOfItsStopsIsReported() {
+		importOn(TODAY, GtfsZip.small());
+
+		ImportReport report = importOn(TODAY, GtfsZip.small()
+				.replace("stop_times.txt", "604-WEEKDAY,08:10:00,08:10:00,S2,2\n", ""));
+
+		assertEquals(List.of("604-WEEKDAY"), report.tripsWithMissingStops());
+		assertEquals(List.of(), report.tripsWithChangedTimes());
+	}
+
+	@Test
+	void timeAfterMidnightIsKeptAsWritten() {
+		importOn(TODAY, GtfsZip.small());
+
+		assertEquals(ServiceTime.parse("25:10:00"), arrival("6-NIGHT", 2));
+	}
+
+	@Test
+	void quotedNamesAreReadCorrectly() {
+		importOn(TODAY, GtfsZip.small());
+
+		assertEquals("Бул. \"Хр. Ботев\", център", trip("6-NIGHT").headsign());
+		assertEquals("Автостанция \"Юг\", сектор 1", stops.findByCode("0002").get(0).name());
+	}
+
+	@Test
+	void unreadableFileChangesNothing() throws IOException {
+		importOn(TODAY, GtfsZip.small());
+		byte[] good = Files.readAllBytes(GtfsZip.small().writeTo(folder.resolve("good.zip")));
+
+		assertRejected(folder.resolve("missing.zip"));
+		assertRejected(Files.createFile(folder.resolve("empty.zip")));
+		assertRejected(Files.writeString(folder.resolve("page.zip"), "<html>Service unavailable</html>"));
+		assertRejected(Files.write(folder.resolve("cut.zip"), Arrays.copyOf(good, good.length / 2)));
+	}
+
+	@Test
+	void timetableWithUnusableContentChangesNothing() {
+		importOn(TODAY, GtfsZip.small());
+
+		assertRejected(GtfsZip.small().withoutFile("stop_times.txt"));
+		assertRejected(GtfsZip.small().withFile("trips.txt", ""));
+		assertRejected(GtfsZip.small().withFile("stop_times.txt", "trip_id,arrival_time,stop_id,stop_sequence\n"));
+		assertRejected(GtfsZip.small().replace("stop_times.txt", "604-WEEKDAY,08:10:00", "604-WEEKDAY,"));
+		assertRejected(GtfsZip.small().replace("stops.txt", "S2,0002", "S9,0002"));
+		assertRejected(GtfsZip.small().withFile("calendar.txt", "service_id,monday\n"));
+	}
+
+	@Test
+	void timetableWithoutAnyTrackedLineChangesNothing() {
+		importOn(TODAY, GtfsZip.small());
+
+		assertRejected(GtfsZip.small().replace("routes.txt", ",604,", ",605,").replace("routes.txt", ",6,", ",9,"));
+	}
+
+	private void assertRejected(GtfsZip zip) {
+		assertRejected(zip.writeTo(folder.resolve("rejected.zip")));
+	}
+
+	private void assertRejected(Path zip) {
+		assertThrows(InvalidScheduleException.class, () -> importOn(TODAY, zip));
+		for (String id : List.of("604-WEEKDAY", "604-WEEKEND", "6-NIGHT")) {
+			assertTrue(trip(id).active(), id);
+		}
+		assertEquals(ServiceTime.parse("08:10:00"), arrival("604-WEEKDAY", 2));
+	}
+
+	private ImportReport importOn(LocalDate today, GtfsZip zip) {
+		return importOn(today, zip.writeTo(folder.resolve("gtfs.zip")));
+	}
+
+	private ImportReport importOn(LocalDate today, Path zip) {
+		Clock clock = Clock.fixed(ServiceTime.parse("04:30:00").toInstant(today), ServiceTime.SOFIA);
+		ScheduleSelector selector = new ScheduleSelector(List.of(BUS_604, TROLLEYBUS_6, TRAM_20), clock);
+		return new ScheduleImportService(GtfsZip.sourceOf(zip), selector, new InMemoryRouteRepository(db), stops,
+				trips, stopTimes, TransactionOperations.withoutTransaction()).importSchedule();
+	}
+
+	private Trip trip(String gtfsTripId) {
+		return trips.findByGtfsTripId(gtfsTripId).orElseThrow();
+	}
+
+	private ServiceTime arrival(String gtfsTripId, int stopSequence) {
+		return stopTimes.find(trip(gtfsTripId).id(), stopSequence).orElseThrow().scheduledArrival();
+	}
+}

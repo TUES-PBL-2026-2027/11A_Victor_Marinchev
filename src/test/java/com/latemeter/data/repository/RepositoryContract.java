@@ -206,6 +206,23 @@ public abstract class RepositoryContract {
 	}
 
 	@Test
+	void stopTimesAreFoundByTripsInOrder() {
+		Fixture f = fixture();
+		Trip second = trip("T2", f.route(), DayType.WEEKDAY, true);
+		Trip other = trip("T3", f.route(), DayType.WEEKDAY, true);
+		StopTime later = new StopTime(second.id(), 2, f.stop().id(), ServiceTime.parse("08:10:00"));
+		StopTime earlier = new StopTime(second.id(), 1, f.stop().id(), ServiceTime.parse("08:00:00"));
+		repos.stopTimes().upsertAll(List.of(later, earlier,
+				new StopTime(other.id(), 1, f.stop().id(), ServiceTime.parse("09:00:00"))));
+
+		List<StopTime> found = repos.stopTimes().findByTrips(Set.of(f.trip().id(), second.id()));
+
+		assertEquals(List.of(new StopTime(f.trip().id(), 0, f.stop().id(), ServiceTime.parse("25:10:00")), earlier,
+				later), found);
+		assertEquals(List.of(), repos.stopTimes().findByTrips(Set.of()));
+	}
+
+	@Test
 	void stopTimeOfUnknownTripIsRejected() {
 		Fixture f = fixture();
 

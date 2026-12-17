@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.core.simple.JdbcClient.BatchSpec;
@@ -63,6 +64,19 @@ public class JdbcStopTimeRepository implements StopTimeRepository {
 				.param("stopSequence", stopSequence)
 				.query(JdbcStopTimeRepository::mapStopTime)
 				.optional();
+	}
+
+	@Override
+	public List<StopTime> findByTrips(Set<Integer> tripIds) {
+		return jdbc.sql("""
+				SELECT trip_id, stop_sequence, stop_id, scheduled_arrival_sec
+				FROM stop_times
+				WHERE trip_id = ANY(?)
+				ORDER BY trip_id, stop_sequence
+				""")
+				.param(tripIds.toArray(Integer[]::new))
+				.query(JdbcStopTimeRepository::mapStopTime)
+				.list();
 	}
 
 	@Override

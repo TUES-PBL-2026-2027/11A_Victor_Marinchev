@@ -1,0 +1,26 @@
+package com.latemeter.config;
+
+import java.util.List;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.core.io.Resource;
+
+import com.latemeter.model.LineKey;
+
+/** The latemeter section of application.yml. */
+@ConfigurationProperties("latemeter")
+public record LateMeterProperties(List<LineKey> trackedLines, ScheduleProperties schedule) {
+
+	public LateMeterProperties {
+		if (trackedLines == null || trackedLines.isEmpty()) {
+			throw new IllegalArgumentException("latemeter.tracked-lines must have at least one line");
+		}
+		if (schedule == null || schedule.source() == null) {
+			throw new IllegalArgumentException("latemeter.schedule.source is missing");
+		}
+	}
+
+	/** @param source a web address, or a local file written as file:path/to/gtfs.zip */
+	public record ScheduleProperties(Resource source) {
+	}
+}

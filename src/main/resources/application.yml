@@ -14,6 +14,11 @@ spring:
 # The time zone is not configured here: it is ServiceTime.SOFIA in the code,
 # because the GTFS times mean Sofia time and main() needs it before Spring starts.
 latemeter:
+  schedule:
+    # A web address, or a local file: file:path/to/gtfs.zip
+    source: https://gtfs.sofiatraffic.bg/api/v1/static
+    # Every day at 04:30: a new timetable is published at about 03:30.
+    import-cron: "0 30 4 * * *"
   # Lines are identified by number AND vehicle type: tram 5 and trolleybus 5 differ.
   # Adding a line = one more entry here + restart.
   tracked-lines:
