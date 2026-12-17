@@ -56,17 +56,12 @@ public record ServiceTime(int secondsOfDay) implements Comparable<ServiceTime> {
 	 * the same except on the days when the clock changes, when midnight is an hour
 	 * away from "noon minus 12 hours".
 	 */
-	public Instant toInstant(LocalDate serviceDate, ZoneId zone) {
+	public Instant toInstant(LocalDate serviceDate) {
 		Objects.requireNonNull(serviceDate, "serviceDate");
-		Objects.requireNonNull(zone, "zone");
-		return serviceDate.atTime(LocalTime.NOON).atZone(zone)
+		return serviceDate.atTime(LocalTime.NOON).atZone(SOFIA)
 				.minusHours(12)
 				.plusSeconds(secondsOfDay)
 				.toInstant();
-	}
-
-	public Instant toInstant(LocalDate serviceDate) {
-		return toInstant(serviceDate, SOFIA);
 	}
 
 	@Override

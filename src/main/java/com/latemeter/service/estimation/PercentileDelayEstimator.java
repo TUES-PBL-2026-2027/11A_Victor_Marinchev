@@ -21,10 +21,6 @@ public final class PercentileDelayEstimator implements DelayEstimator {
 		this.percentile = percentile;
 	}
 
-	public double percentile() {
-		return percentile;
-	}
-
 	@Override
 	public Duration estimate(List<Duration> delays) {
 		if (delays == null || delays.isEmpty()) {

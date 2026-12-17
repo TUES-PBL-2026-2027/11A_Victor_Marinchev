@@ -59,7 +59,6 @@ examples – Spring Boot 4.x and Spring 7.x are new.
   the first snapshot heading to N+1 (the delay may come out slightly larger –
   note it in the README). Skipped stops are not recorded. No distance-based
   detection if the feed provides current_stop_sequence (to be checked in step 5).
-- The last position of each vehicle is kept in memory, not in the database.
 - A duplicate observation (same trip, stop and service date) is skipped; the
   first one is kept.
 - Service date: start_date from the feed, otherwise the closest by timetable.
@@ -73,7 +72,6 @@ examples – Spring Boot 4.x and Spring 7.x are new.
   the choice is remembered in the browser. Two dictionaries (bg, en) in the static
   page (step 9). The API returns data and error codes (e.g. NOT_ENOUGH_DATA),
   never sentences (steps 6–8). Stop names come from ЦГМ and are not translated.
-- The database password is in `.env`; only `.env.example` is in the repo.
 
 ## Tests
 - `./mvnw test` – unit tests, no database (also in CI).

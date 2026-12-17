@@ -16,6 +16,7 @@
 *.nar
 *.ear
 *.zip
+!/src/main/resources/demo/*.zip
 *.tar.gz
 *.rar
 
