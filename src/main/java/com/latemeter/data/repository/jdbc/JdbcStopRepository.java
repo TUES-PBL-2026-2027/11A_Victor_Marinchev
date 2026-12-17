@@ -1,0 +1,61 @@
+package com.latemeter.data.repository.jdbc;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.List;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+import com.latemeter.data.repository.StopRepository;
+import com.latemeter.model.Stop;
+
+@Repository
+public class JdbcStopRepository implements StopRepository {
+
+	private final JdbcClient jdbc;
+
+	public JdbcStopRepository(JdbcClient jdbc) {
+		this.jdbc = jdbc;
+	}
+
+	@Override
+	public Stop upsert(Stop stop) {
+		Integer id = jdbc.sql("""
+				INSERT INTO stops (gtfs_stop_id, code, name, latitude, longitude)
+				VALUES (:gtfsStopId, :code, :name, :latitude, :longitude)
+				ON CONFLICT (gtfs_stop_id) DO UPDATE
+				    SET code = EXCLUDED.code,
+				        name = EXCLUDED.name,
+				        latitude = EXCLUDED.latitude,
+				        longitude = EXCLUDED.longitude
+				RETURNING id
+				""")
+				.param("gtfsStopId", stop.gtfsStopId())
+				.param("code", stop.code())
+				.param("name", stop.name())
+				.param("latitude", stop.latitude())
+				.param("longitude", stop.longitude())
+				.query(Integer.class)
+				.single();
+		return new Stop(id, stop.gtfsStopId(), stop.code(), stop.name(), stop.latitude(), stop.longitude());
+	}
+
+	@Override
+	public List<Stop> findByCode(String code) {
+		return jdbc.sql("""
+				SELECT id, gtfs_stop_id, code, name, latitude, longitude
+				FROM stops
+				WHERE code = :code
+				ORDER BY id
+				""")
+				.param("code", code)
+				.query(JdbcStopRepository::mapStop)
+				.list();
+	}
+
+	private static Stop mapStop(ResultSet rs, int rowNum) throws SQLException {
+		return new Stop(rs.getInt("id"), rs.getString("gtfs_stop_id"), rs.getString("code"), rs.getString("name"),
+				rs.getDouble("latitude"), rs.getDouble("longitude"));
+	}
+}

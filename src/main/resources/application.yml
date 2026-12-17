@@ -10,12 +10,10 @@ spring:
     password: ${POSTGRES_PASSWORD}
   flyway:
     locations: classpath:db/migration
-  jackson:
-    time-zone: Europe/Sofia
 
+# The time zone is not configured here: it is ServiceTime.SOFIA in the code,
+# because the GTFS times mean Sofia time and main() needs it before Spring starts.
 latemeter:
-  # GTFS times are local Sofia time.
-  time-zone: Europe/Sofia
   # Lines are identified by number AND vehicle type: tram 5 and trolleybus 5 differ.
   # Adding a line = one more entry here + restart.
   tracked-lines:

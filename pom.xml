@@ -56,4 +56,32 @@
 		</plugins>
 	</build>
 
+	<profiles>
+		<!--
+			Integration tests (*IT.java) against the local PostgreSQL from compose.yaml:
+			  docker compose up -d
+			  ./mvnw verify -Pit
+			Not run by "./mvnw test" or CI, which have no database.
+		-->
+		<profile>
+			<id>it</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-failsafe-plugin</artifactId>
+						<executions>
+							<execution>
+								<goals>
+									<goal>integration-test</goal>
+									<goal>verify</goal>
+								</goals>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
+
 </project>

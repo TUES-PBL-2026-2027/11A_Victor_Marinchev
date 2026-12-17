@@ -1,0 +1,74 @@
+package com.latemeter.data.repository.jdbc;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.Optional;
+import java.util.Set;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+import com.latemeter.data.repository.TripRepository;
+import com.latemeter.model.DayType;
+import com.latemeter.model.Trip;
+
+@Repository
+public class JdbcTripRepository implements TripRepository {
+
+	private final JdbcClient jdbc;
+
+	public JdbcTripRepository(JdbcClient jdbc) {
+		this.jdbc = jdbc;
+	}
+
+	@Override
+	public Trip upsert(Trip trip) {
+		Integer id = jdbc.sql("""
+				INSERT INTO trips (gtfs_trip_id, route_id, day_type, headsign, active)
+				VALUES (:gtfsTripId, :routeId, :dayType, :headsign, :active)
+				ON CONFLICT (gtfs_trip_id) DO UPDATE
+				    SET route_id = EXCLUDED.route_id,
+				        day_type = EXCLUDED.day_type,
+				        headsign = EXCLUDED.headsign,
+				        active = EXCLUDED.active
+				RETURNING id
+				""")
+				.param("gtfsTripId", trip.gtfsTripId())
+				.param("routeId", trip.routeId())
+				.param("dayType", trip.dayType().name())
+				.param("headsign", trip.headsign())
+				.param("active", trip.active())
+				.query(Integer.class)
+				.single();
+		return new Trip(id, trip.gtfsTripId(), trip.routeId(), trip.dayType(), trip.headsign(), trip.active());
+	}
+
+	@Override
+	public int deactivateAllExcept(Set<String> gtfsTripIds) {
+		// Масив вместо NOT IN (...): един параметър, колкото и курсове да има.
+		return jdbc.sql("""
+				UPDATE trips
+				SET active = false
+				WHERE active AND gtfs_trip_id <> ALL(?)
+				""")
+				.param(gtfsTripIds.toArray(String[]::new))
+				.update();
+	}
+
+	@Override
+	public Optional<Trip> findByGtfsTripId(String gtfsTripId) {
+		return jdbc.sql("""
+				SELECT id, gtfs_trip_id, route_id, day_type, headsign, active
+				FROM trips
+				WHERE gtfs_trip_id = :gtfsTripId
+				""")
+				.param("gtfsTripId", gtfsTripId)
+				.query(JdbcTripRepository::mapTrip)
+				.optional();
+	}
+
+	static Trip mapTrip(ResultSet rs, int rowNum) throws SQLException {
+		return new Trip(rs.getInt("id"), rs.getString("gtfs_trip_id"), rs.getInt("route_id"),
+				DayType.valueOf(rs.getString("day_type")), rs.getString("headsign"), rs.getBoolean("active"));
+	}
+}

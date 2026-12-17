@@ -15,7 +15,11 @@ import java.util.regex.Pattern;
  */
 public record ServiceTime(int secondsOfDay) implements Comparable<ServiceTime> {
 
-	/** Часовете в GTFS на ЦГМ са местно софийско време. */
+	/**
+	 * Часовете в GTFS на ЦГМ са местно софийско време. Единственото място, където
+	 * е записана зоната: ползват я и delay(), и main(), който я прави зона по
+	 * подразбиране на JVM.
+	 */
 	public static final ZoneId SOFIA = ZoneId.of("Europe/Sofia");
 
 	/** 47:59:59, същата граница като CHECK в stop_times.scheduled_arrival_sec. */
