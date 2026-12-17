@@ -21,12 +21,12 @@ import com.latemeter.data.repository.RepositoryContract;
 import com.latemeter.model.ServiceTime;
 
 /**
- * Общите тестове на хранилищата срещу истинския PostgreSQL от compose.yaml.
- * Пуска се само с профила it: {@code docker compose up -d}, после
- * {@code .\mvnw.cmd verify -Pit}. CI и {@code mvnw test} не го пускат.
+ * Needs the PostgreSQL from compose.yaml, so it runs only with the it profile:
+ * {@code docker compose up -d}, then {@code ./mvnw verify -Pit}. CI and
+ * {@code ./mvnw test} do not run it.
  *
- * Работи в отделна схема latemeter_it, която Flyway създава сам, така че
- * събраните данни в схемата public не се пипат.
+ * It works in a separate schema, latemeter_it, created by Flyway, so the data
+ * collected in the public schema is not touched.
  */
 class JdbcRepositoriesIT extends RepositoryContract {
 
@@ -36,7 +36,7 @@ class JdbcRepositoriesIT extends RepositoryContract {
 
 	@BeforeAll
 	static void connectAndMigrate() {
-		// Като main(): иначе драйверът праща зоната на машината (напр. Europe/Kiev) и PostgreSQL я отказва.
+		// As in main(): otherwise the driver sends the machine's zone (e.g. Europe/Kiev) and PostgreSQL rejects it.
 		TimeZone.setDefault(TimeZone.getTimeZone(ServiceTime.SOFIA));
 
 		Properties env = loadEnv();
@@ -44,7 +44,7 @@ class JdbcRepositoriesIT extends RepositoryContract {
 				+ "?currentSchema=" + SCHEMA;
 		String password = env.getProperty("POSTGRES_PASSWORD");
 		if (password == null) {
-			throw new IllegalStateException("Липсва POSTGRES_PASSWORD: копирай .env.example в .env");
+			throw new IllegalStateException("POSTGRES_PASSWORD is missing: copy .env.example to .env");
 		}
 		DriverManagerDataSource dataSource = new DriverManagerDataSource(url,
 				env.getProperty("POSTGRES_USER", "latemeter"), password);
@@ -58,14 +58,14 @@ class JdbcRepositoriesIT extends RepositoryContract {
 		}
 		catch (RuntimeException e) {
 			throw new IllegalStateException(
-					"Няма връзка с PostgreSQL на localhost:5432. Пусни базата с: docker compose up -d", e);
+					"Cannot connect to PostgreSQL on localhost:5432. Start the database with: docker compose up -d", e);
 		}
 		jdbcTemplate = new JdbcTemplate(dataSource);
 	}
 
 	@Override
 	protected Repositories createRepositories() {
-		// Предпазител: чистим само тестовата схема, никога public.
+		// Safety check: only the test schema is ever cleared, never public.
 		assertEquals(SCHEMA, jdbcTemplate.queryForObject("SELECT current_schema()", String.class));
 		jdbcTemplate.execute("TRUNCATE " + SCHEMA + ".arrival_observations, " + SCHEMA + ".stop_times, "
 				+ SCHEMA + ".trips, " + SCHEMA + ".stops, " + SCHEMA + ".routes RESTART IDENTITY");
@@ -86,7 +86,7 @@ class JdbcRepositoriesIT extends RepositoryContract {
 		assertEquals(1, jdbcTemplate.queryForObject("SELECT count(*) FROM arrival_observations", Integer.class));
 	}
 
-	/** Променливите на средата са с предимство пред .env, както в application.yml. */
+	/** Environment variables take precedence over .env, as in application.yml. */
 	private static Properties loadEnv() {
 		Properties env = new Properties();
 		Path file = Path.of(".env");
@@ -95,7 +95,7 @@ class JdbcRepositoriesIT extends RepositoryContract {
 				env.load(reader);
 			}
 			catch (IOException e) {
-				throw new IllegalStateException("Не може да се прочете " + file.toAbsolutePath(), e);
+				throw new IllegalStateException("Cannot read " + file.toAbsolutePath(), e);
 			}
 		}
 		for (String key : new String[] { "POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD" }) {

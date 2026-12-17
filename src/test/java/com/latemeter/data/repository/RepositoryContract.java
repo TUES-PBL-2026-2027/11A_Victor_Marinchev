@@ -29,22 +29,22 @@ import com.latemeter.model.Trip;
 import com.latemeter.model.VehicleType;
 
 /**
- * Какво обещават хранилищата, независимо от реализацията. Едни и същи тестове
- * минават срещу версиите в паметта (InMemoryRepositoriesTest, при ./mvnw test)
- * и срещу PostgreSQL (JdbcRepositoriesIT, при ./mvnw verify -Pit). Така версиите
- * в паметта се държат доказано като истинските.
+ * What the repositories promise, whatever the implementation. The same tests run
+ * against the in-memory versions (InMemoryRepositoriesTest, with ./mvnw test) and
+ * against PostgreSQL (JdbcRepositoriesIT, with ./mvnw verify -Pit), which proves
+ * that the in-memory versions behave like the real ones.
  */
 public abstract class RepositoryContract {
 
-	// public: подкласовете в други пакети трябва да могат да викат конструктора.
+	// public: subclasses in other packages must be able to call the constructor.
 	public record Repositories(RouteRepository routes, StopRepository stops, TripRepository trips,
 			StopTimeRepository stopTimes, ArrivalObservationRepository observations) {
 	}
 
-	/** Нов комплект хранилища върху празни данни. */
+	/** Must return new repositories over empty data. */
 	protected abstract Repositories createRepositories();
 
-	protected static final LocalDate SERVICE_DATE = LocalDate.of(2026, 12, 15); // вторник
+	protected static final LocalDate SERVICE_DATE = LocalDate.of(2026, 12, 15); // Tuesday
 	protected static final LineKey TRAM_5 = new LineKey("5", VehicleType.TRAM);
 
 	protected Repositories repos;
@@ -53,8 +53,6 @@ public abstract class RepositoryContract {
 	void createEmptyRepositories() {
 		repos = createRepositories();
 	}
-
-	// --- Линия, курс, час на спирка и наблюдение: запис и четене ---
 
 	@Test
 	void savesAndReadsLineTripStopTimeAndObservation() {
@@ -72,7 +70,7 @@ public abstract class RepositoryContract {
 		assertEquals(SERVICE_DATE, o.serviceDate());
 		assertEquals(ServiceTime.parse("25:10:00"), o.scheduledArrival());
 		assertEquals(sofia(16, 1, 12), o.actualArrival());
-		// Закъснението идва само от delay(): 25:10 на 15.12 е 01:10 на 16.12.
+		// The delay comes only from delay(): 25:10 on 15 Dec is 01:10 on 16 Dec.
 		assertEquals(Duration.ofMinutes(2), o.delay());
 		assertEquals(found, repos.observations().findByStop(f.stop().id(), SERVICE_DATE, SERVICE_DATE));
 	}
@@ -105,7 +103,7 @@ public abstract class RepositoryContract {
 	@Test
 	void scheduledTimeIsAlwaysReadFromStopTimes() {
 		Fixture f = fixture();
-		// Подаден е грешен час по разписание; той не се записва.
+		// The scheduled time passed here is wrong on purpose; it is not stored.
 		repos.observations().save(new ArrivalObservation(null, f.trip().id(), 0, SERVICE_DATE,
 				ServiceTime.parse("08:00:00"), sofia(16, 1, 12)));
 
@@ -121,8 +119,6 @@ public abstract class RepositoryContract {
 		assertThrows(DataIntegrityViolationException.class,
 				() -> repos.observations().save(observation(f.trip(), 99, sofia(16, 1, 12))));
 	}
-
-	// --- Търсене на наблюдения ---
 
 	@Test
 	void lineIsNumberAndVehicleType() {
@@ -160,8 +156,6 @@ public abstract class RepositoryContract {
 		assertEquals(List.of(), repos.observations().findByStop(f.stop().id() + 1000, SERVICE_DATE, SERVICE_DATE));
 	}
 
-	// --- Импорт: upsert и деактивиране ---
-
 	@Test
 	void upsertKeepsIdAndUpdatesFields() {
 		Stop first = repos.stops().upsert(new Stop(null, "S1", "0001", "НДК", 42.684512, 23.318611));
@@ -186,10 +180,10 @@ public abstract class RepositoryContract {
 		assertEquals(1, repos.trips().deactivateAllExcept(Set.of("A", "C")));
 		assertFalse(repos.trips().findByGtfsTripId("B").orElseThrow().active());
 		assertTrue(repos.trips().findByGtfsTripId("A").orElseThrow().active());
-		// Вече неактивните не се броят повторно.
+		// Trips that are already inactive are not counted again.
 		assertEquals(0, repos.trips().deactivateAllExcept(Set.of("A", "C")));
 
-		// Курсът се връща в разписанието: upsert го прави отново активен, със същия ключ.
+		// The trip returns to the timetable: upsert reactivates it with the same key.
 		Trip before = repos.trips().findByGtfsTripId("B").orElseThrow();
 		Trip after = repos.trips().upsert(new Trip(null, "B", route.id(), DayType.WEEKDAY, null, true));
 		assertEquals(before.id(), after.id());
@@ -219,11 +213,9 @@ public abstract class RepositoryContract {
 				.upsertAll(List.of(new StopTime(f.trip().id() + 1000, 0, f.stop().id(), ServiceTime.parse("08:00:00")))));
 	}
 
-	// --- Разписание на спирка ---
-
 	@Test
 	void scheduleAtStopHasOnlyActiveTripsOfTheDayTypeOrderedByTime() {
-		Fixture f = fixture(); // 25:10, делник
+		Fixture f = fixture(); // 25:10, weekday
 		Trip early = trip("EARLY", f.route(), DayType.WEEKDAY, true);
 		Trip inactive = trip("OLD", f.route(), DayType.WEEKDAY, true);
 		Trip weekend = trip("SAT", f.route(), DayType.WEEKEND, true);
@@ -244,9 +236,7 @@ public abstract class RepositoryContract {
 				.map(v -> v.trip().gtfsTripId()).toList());
 	}
 
-	// --- Помощни ---
-
-	/** Трамвай 5, една спирка, един делничен курс, който е на спирката в 25:10:00. */
+	/** Tram 5, one stop, and one weekday trip that is at the stop at 25:10:00. */
 	public record Fixture(Route route, Stop stop, Trip trip) {
 	}
 

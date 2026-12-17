@@ -3,12 +3,10 @@ package com.latemeter.model;
 import java.util.Objects;
 
 /**
- * Един курс на линия по разписание за даден тип ден (таблица trips).
- *
- * @param id       вътрешният ключ; null, докато курсът не е записан в базата
- * @param routeId  вътрешният ключ на линията
- * @param headsign крайната спирка, изписана на превозното средство; може да липсва
- * @param active   false, ако курсът липсва в новото разписание
+ * @param id       null until the trip is stored in the database
+ * @param routeId  the line's internal key, not its GTFS id
+ * @param headsign the destination shown on the vehicle; may be missing
+ * @param active   false if the trip is missing from the new timetable
  */
 public record Trip(Integer id, String gtfsTripId, int routeId, DayType dayType, String headsign, boolean active) {
 

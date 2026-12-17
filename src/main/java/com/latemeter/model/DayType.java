@@ -5,8 +5,8 @@ import java.time.LocalDate;
 import java.util.Objects;
 
 /**
- * Тип ден, защото разписанието зависи от него.
- * Празник в делничен ден се брои за делник (ограничение, описано в E/R модела).
+ * The timetable depends on the day type. A public holiday on a weekday counts as
+ * a weekday (a limitation described in the E/R model).
  */
 public enum DayType {
 	WEEKDAY, WEEKEND;

@@ -24,10 +24,10 @@ public final class InMemoryStopTimeRepository implements StopTimeRepository {
 	public void upsertAll(Collection<StopTime> stopTimes) {
 		for (StopTime st : stopTimes) {
 			if (!db.trips.containsKey(st.tripId())) {
-				throw InMemoryDatabase.foreignKeyViolation("Няма курс с id " + st.tripId());
+				throw InMemoryDatabase.foreignKeyViolation("No trip with id " + st.tripId());
 			}
 			if (!db.stops.containsKey(st.stopId())) {
-				throw InMemoryDatabase.foreignKeyViolation("Няма спирка с id " + st.stopId());
+				throw InMemoryDatabase.foreignKeyViolation("No stop with id " + st.stopId());
 			}
 			db.stopTimes.put(new StopTimeKey(st.tripId(), st.stopSequence()), st);
 		}

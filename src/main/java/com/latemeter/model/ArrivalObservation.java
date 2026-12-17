@@ -6,14 +6,13 @@ import java.time.LocalDate;
 import java.util.Objects;
 
 /**
- * Реално пристигане на курс на спирка в даден ден (таблица arrival_observations).
- * Закъснението не се пази, а се изчислява от delay().
+ * The delay is not stored; delay() computes it.
  *
- * @param id               вътрешният ключ; null, докато наблюдението не е записано
- * @param serviceDate      денят на курса по разписание; курс в 25:10 е от предния ден
- * @param scheduledArrival часът по разписание; не е колона в таблицата, а идва от
- *                         stop_times по (tripId, stopSequence)
- * @param actualArrival    реалният момент на пристигане
+ * @param id               null until the observation is stored
+ * @param serviceDate      the trip's day in the timetable; a trip at 25:10 belongs
+ *                         to the previous day
+ * @param scheduledArrival not a column in arrival_observations; it comes from
+ *                         stop_times by (tripId, stopSequence)
  */
 public record ArrivalObservation(Long id, int tripId, int stopSequence, LocalDate serviceDate,
 		ServiceTime scheduledArrival, Instant actualArrival) {
@@ -24,7 +23,7 @@ public record ArrivalObservation(Long id, int tripId, int stopSequence, LocalDat
 		Objects.requireNonNull(actualArrival, "actualArrival");
 	}
 
-	/** Реалният момент минус часа по разписание; отрицателно при ранно пристигане. */
+	/** Negative for an early arrival. */
 	public Duration delay() {
 		return Duration.between(scheduledArrival.toInstant(serviceDate), actualArrival);
 	}

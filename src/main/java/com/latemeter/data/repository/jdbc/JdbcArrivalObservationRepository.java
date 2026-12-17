@@ -16,8 +16,8 @@ import com.latemeter.model.LineKey;
 import com.latemeter.model.ServiceTime;
 
 /**
- * Заявките връщат само суровите стойности: реалния момент и часа по разписание
- * от stop_times. Закъснението не се смята тук, а в {@link ArrivalObservation#delay()}.
+ * The queries return only raw values: the real moment and the scheduled time from
+ * stop_times. The delay is computed in {@link ArrivalObservation#delay()}, not here.
  */
 @Repository
 public class JdbcArrivalObservationRepository implements ArrivalObservationRepository {
@@ -39,8 +39,8 @@ public class JdbcArrivalObservationRepository implements ArrivalObservationRepos
 
 	@Override
 	public boolean save(ArrivalObservation observation) {
-		// Уникалното ограничение (trip_id, stop_sequence, service_date) пази от дубликати;
-		// ON CONFLICT DO NOTHING ги пропуска, без да хвърля грешка.
+		// The unique constraint (trip_id, stop_sequence, service_date) guards against
+		// duplicates; ON CONFLICT DO NOTHING skips them without an error.
 		int inserted = jdbc.sql("""
 				INSERT INTO arrival_observations (trip_id, stop_sequence, service_date, actual_arrival)
 				VALUES (:tripId, :stopSequence, :serviceDate, :actualArrival)

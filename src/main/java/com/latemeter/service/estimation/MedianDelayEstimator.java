@@ -5,15 +5,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Типичният случай: медианата. За разлика от средното, една авария с 40 минути
- * закъснение не я измества.
+ * The typical case. Unlike the average, the median is not shifted by a single
+ * breakdown with a 40-minute delay.
  */
 public final class MedianDelayEstimator implements DelayEstimator {
 
 	@Override
 	public Duration estimate(List<Duration> delays) {
 		if (delays == null || delays.isEmpty()) {
-			throw new IllegalArgumentException("Няма закъснения, от които да се изчисли медиана");
+			throw new IllegalArgumentException("No delays to compute a median from");
 		}
 		List<Duration> sorted = new ArrayList<>(delays);
 		sorted.sort(null);
@@ -22,7 +22,6 @@ public final class MedianDelayEstimator implements DelayEstimator {
 		if (n % 2 == 1) {
 			return sorted.get(middle);
 		}
-		// Четен брой: средното на двата средни елемента.
 		return sorted.get(middle - 1).plus(sorted.get(middle)).dividedBy(2);
 	}
 }

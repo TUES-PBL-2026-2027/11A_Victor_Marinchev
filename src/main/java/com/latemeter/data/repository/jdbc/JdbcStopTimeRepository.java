@@ -33,8 +33,8 @@ public class JdbcStopTimeRepository implements StopTimeRepository {
 		if (stopTimes.isEmpty()) {
 			return;
 		}
-		// Една партида за всички часове (импортът записва десетки хиляди):
-		// една PreparedStatement и executeBatch, а не отделна заявка за всеки ред.
+		// One batch for all times (the import writes tens of thousands): a single
+		// PreparedStatement and executeBatch instead of a separate query per row.
 		BatchSpec batch = jdbc.sql("""
 				INSERT INTO stop_times (trip_id, stop_sequence, stop_id, scheduled_arrival_sec)
 				VALUES (:tripId, :stopSequence, :stopId, :scheduledArrivalSec)

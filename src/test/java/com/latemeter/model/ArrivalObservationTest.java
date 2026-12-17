@@ -29,7 +29,7 @@ class ArrivalObservationTest {
 
 	@Test
 	void tripAfterMidnightComparesWithNextCalendarDay() {
-		// Курсът е от 15.12, по разписание в 25:10, т.е. 01:10 на 16.12.
+		// The trip belongs to 15 Dec and is scheduled at 25:10, i.e. 01:10 on 16 Dec.
 		ArrivalObservation observation = observe("25:10:00", sofia(16, 1, 12, 0));
 
 		assertEquals(Duration.ofMinutes(2), observation.delay());

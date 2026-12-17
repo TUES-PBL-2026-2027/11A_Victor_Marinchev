@@ -2,17 +2,16 @@ package com.latemeter.model;
 
 import java.util.Optional;
 
-/** Вид превозно средство. Името съвпада със стойностите в колоната routes.vehicle_type. */
+/** The names match the values in the routes.vehicle_type column. */
 public enum VehicleType {
 	BUS, TROLLEYBUS, TRAM, METRO;
 
 	/**
-	 * Превежда route_type от GTFS (routes.txt) към вид превозно средство.
-	 * Засега само стандартните стойности от спецификацията; какво реално ползва ЦГМ
-	 * ще проверим при импорта.
+	 * Only the standard route_type values from the GTFS specification for now; which
+	 * ones the Sofia feed really uses is still to be checked.
 	 *
-	 * @return празно за вид, който проектът не следи (напр. влак), за да може
-	 *         импортът да пропусне линията, вместо да спре
+	 * @return empty for a type the project does not track (e.g. rail), so that the
+	 *         import can skip the line instead of stopping
 	 */
 	public static Optional<VehicleType> fromGtfsRouteType(int routeType) {
 		return switch (routeType) {

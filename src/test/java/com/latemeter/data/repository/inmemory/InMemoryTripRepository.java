@@ -17,7 +17,7 @@ public final class InMemoryTripRepository implements TripRepository {
 	@Override
 	public Trip upsert(Trip trip) {
 		if (!db.routes.containsKey(trip.routeId())) {
-			throw InMemoryDatabase.foreignKeyViolation("Няма линия с id " + trip.routeId());
+			throw InMemoryDatabase.foreignKeyViolation("No line with id " + trip.routeId());
 		}
 		int id = findByGtfsTripId(trip.gtfsTripId()).map(Trip::id).orElseGet(db::nextTripId);
 		Trip saved = new Trip(id, trip.gtfsTripId(), trip.routeId(), trip.dayType(), trip.headsign(), trip.active());

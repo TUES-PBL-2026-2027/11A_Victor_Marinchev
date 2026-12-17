@@ -32,8 +32,8 @@ public final class InMemoryArrivalObservationRepository implements ArrivalObserv
 	@Override
 	public boolean save(ArrivalObservation observation) {
 		if (!db.stopTimes.containsKey(new StopTimeKey(observation.tripId(), observation.stopSequence()))) {
-			throw InMemoryDatabase.foreignKeyViolation("Няма час на спирка за курс " + observation.tripId()
-					+ " и пореден номер " + observation.stopSequence());
+			throw InMemoryDatabase.foreignKeyViolation("No stop time for trip " + observation.tripId()
+					+ " and stop sequence " + observation.stopSequence());
 		}
 		ObservationKey key = new ObservationKey(observation.tripId(), observation.stopSequence(),
 				observation.serviceDate());
@@ -71,7 +71,7 @@ public final class InMemoryArrivalObservationRepository implements ArrivalObserv
 	private record Joined(StopTime stopTime, ArrivalObservation observation) {
 	}
 
-	/** Като JOIN stop_times: часът по разписание идва от часа на спирка, не от записаното. */
+	/** Like JOIN stop_times: the scheduled time comes from the stop time, not from the saved observation. */
 	private Joined withSchedule(Map.Entry<ObservationKey, StoredObservation> e) {
 		ObservationKey key = e.getKey();
 		StopTime stopTime = db.stopTimes.get(new StopTimeKey(key.tripId(), key.stopSequence()));

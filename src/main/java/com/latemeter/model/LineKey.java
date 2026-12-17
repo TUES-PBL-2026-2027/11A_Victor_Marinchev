@@ -3,15 +3,15 @@ package com.latemeter.model;
 import java.util.Objects;
 
 /**
- * Линия, както я вижда пътникът: номер и вид превозно средство.
- * Само номерът не стига, защото трамвай 5 и тролейбус 5 са различни линии.
- * Полетата съвпадат с latemeter.tracked-lines в application.yml.
+ * A line as the passenger sees it. The number alone is not enough, because tram 5
+ * and trolleybus 5 are different lines.
+ * The fields match latemeter.tracked-lines in application.yml.
  */
 public record LineKey(String number, VehicleType type) {
 
 	public LineKey {
 		if (number == null || number.isBlank()) {
-			throw new IllegalArgumentException("Липсва номер на линия");
+			throw new IllegalArgumentException("Line number is missing");
 		}
 		Objects.requireNonNull(type, "type");
 		number = number.strip();

@@ -11,9 +11,9 @@ import com.latemeter.model.ServiceTime;
 public class LateMeterApplication {
 
 	public static void main(String[] args) {
-		// Приложението работи в зоната на разписанието, независимо от зоната на машината.
-		// Трябва да е преди SpringApplication.run: JDBC драйверът праща зоната
-		// по подразбиране на JVM към PostgreSQL при всяко свързване.
+		// The application runs in the timetable's time zone, whatever the machine's zone is.
+		// This must happen before SpringApplication.run: the JDBC driver sends the JVM's
+		// default zone to PostgreSQL on every connection.
 		TimeZone.setDefault(TimeZone.getTimeZone(ServiceTime.SOFIA));
 		SpringApplication.run(LateMeterApplication.class, args);
 	}

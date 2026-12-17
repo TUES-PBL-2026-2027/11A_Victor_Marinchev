@@ -4,20 +4,15 @@ import java.util.List;
 
 import com.latemeter.model.Stop;
 
-/** Спирките (таблица stops). */
 public interface StopRepository {
 
 	/**
-	 * Записва спирката или обновява съществуващата със същия GTFS идентификатор.
-	 * Ползва се от импорта на разписанието (стъпка 4).
+	 * Updates the existing stop if its GTFS id is already stored.
 	 *
-	 * @return спирката с вътрешния ѝ ключ
+	 * @return the stop with its internal key
 	 */
 	Stop upsert(Stop stop);
 
-	/**
-	 * Спирките с даден код, изписан на спирката. Списък, защото кодът не е
-	 * уникален в схемата. Ползва се от реалистичното разписание (стъпка 7).
-	 */
+	/** A list, because the code shown at the stop is not unique in the schema. */
 	List<Stop> findByCode(String code);
 }

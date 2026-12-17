@@ -19,7 +19,7 @@ class MedianDelayEstimatorTest {
 
 	@Test
 	void oddCountGivesMiddleElement() {
-		// Несортиран вход и едно голямо закъснение, което не трябва да мести медианата.
+		// Unsorted input with one large delay, which must not shift the median.
 		assertEquals(min(3), estimator.estimate(List.of(min(40), min(1), min(3), Duration.ofMinutes(-1), min(5))));
 	}
 
@@ -32,7 +32,7 @@ class MedianDelayEstimatorTest {
 	void emptyListIsRejected() {
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
 				() -> estimator.estimate(List.of()));
-		assertEquals("Няма закъснения, от които да се изчисли медиана", e.getMessage());
+		assertEquals("No delays to compute a median from", e.getMessage());
 	}
 
 	private static Duration min(long minutes) {

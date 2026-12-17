@@ -13,10 +13,9 @@ import com.latemeter.model.StopTime;
 import com.latemeter.model.Trip;
 
 /**
- * „Базата“ на хранилищата в паметта: една инстанция се подава на всички
- * InMemory*Repository, за да виждат едни и същи данни, както JDBC версиите
- * виждат едни и същи таблици. Ключовете се раздават поотделно за всяка таблица,
- * като IDENTITY в PostgreSQL. Само за тестове, не е thread-safe.
+ * One instance is passed to all InMemory*Repository classes, so that they see the
+ * same data, as the JDBC versions see the same tables. Keys are assigned per
+ * table, like IDENTITY in PostgreSQL. For tests only; not thread-safe.
  */
 public final class InMemoryDatabase {
 
@@ -26,7 +25,7 @@ public final class InMemoryDatabase {
 	record ObservationKey(int tripId, int stopSequence, LocalDate serviceDate) {
 	}
 
-	/** Само колоните на arrival_observations; часът по разписание се чете от stopTimes. */
+	/** Only the columns of arrival_observations; the scheduled time is read from stopTimes. */
 	record StoredObservation(long id, Instant actualArrival) {
 	}
 
@@ -57,7 +56,7 @@ public final class InMemoryDatabase {
 		return nextObservationId++;
 	}
 
-	/** Като нарушен външен ключ в PostgreSQL: Spring го превежда до същото изключение. */
+	/** Spring translates a foreign key violation in PostgreSQL to the same exception. */
 	static DataIntegrityViolationException foreignKeyViolation(String message) {
 		return new DataIntegrityViolationException(message);
 	}

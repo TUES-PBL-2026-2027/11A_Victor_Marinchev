@@ -4,14 +4,14 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * Правило, което свежда много закъснения до едно число (шаблонът Strategy).
- * Услугите зависят само от този интерфейс и не знаят как точно се смята оценката.
+ * The Strategy pattern: services depend only on this interface and do not know
+ * how the estimate is computed.
  */
 public interface DelayEstimator {
 
 	/**
-	 * @param delays поне едно закъснение; отрицателните са ранни пристигания
-	 * @throws IllegalArgumentException ако списъкът е празен
+	 * @param delays at least one delay; negative ones are early arrivals
+	 * @throws IllegalArgumentException if the list is empty
 	 */
 	Duration estimate(List<Duration> delays);
 }

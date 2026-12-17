@@ -5,28 +5,23 @@ import java.util.Set;
 
 import com.latemeter.model.Trip;
 
-/** Курсовете (таблица trips). Курсовете не се трият, а стават неактивни. */
+/** Trips are never deleted; they become inactive. */
 public interface TripRepository {
 
 	/**
-	 * Записва курса или обновява съществуващия със същия GTFS идентификатор,
-	 * включително active. Ползва се от импорта на разписанието (стъпка 4).
+	 * Updates the existing trip, including active, if its GTFS id is already stored.
 	 *
-	 * @return курсът с вътрешния му ключ
+	 * @return the trip with its internal key
 	 */
 	Trip upsert(Trip trip);
 
 	/**
-	 * Прави неактивни всички активни курсове, чийто GTFS идентификатор липсва
-	 * в новото разписание. Ползва се от импорта (стъпка 4).
+	 * Deactivates all active trips whose GTFS id is missing from the new timetable.
 	 *
-	 * @return колко курса са станали неактивни
+	 * @return how many trips became inactive
 	 */
 	int deactivateAllExcept(Set<String> gtfsTripIds);
 
-	/**
-	 * Курсът по идентификатора, който идва в данните в реално време.
-	 * Ползва се от събирането на закъснения (стъпка 5).
-	 */
+	/** Finds the trip by the id that comes in the real-time data. */
 	Optional<Trip> findByGtfsTripId(String gtfsTripId);
 }

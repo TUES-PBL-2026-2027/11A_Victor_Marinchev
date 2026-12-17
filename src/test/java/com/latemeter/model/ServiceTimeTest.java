@@ -42,8 +42,8 @@ class ServiceTimeTest {
 
 	@Test
 	void countsFromNoonMinusTwelveHoursOnDaylightSavingDay() {
-		// На 29.03.2026 в София часовникът скача от 03:00 на 04:00.
-		// 08:00 по разписание трябва да е 08:00 на часовника, а не 09:00.
+		// On 29 Mar 2026 the clock in Sofia jumps from 03:00 to 04:00.
+		// 08:00 in the timetable must be 08:00 on the clock, not 09:00.
 		LocalDate dstDay = LocalDate.of(2026, 3, 29);
 
 		assertEquals(ZonedDateTime.of(2026, 3, 29, 8, 0, 0, 0, ServiceTime.SOFIA).toInstant(),

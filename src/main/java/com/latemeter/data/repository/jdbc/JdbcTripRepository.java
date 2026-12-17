@@ -45,7 +45,7 @@ public class JdbcTripRepository implements TripRepository {
 
 	@Override
 	public int deactivateAllExcept(Set<String> gtfsTripIds) {
-		// Масив вместо NOT IN (...): един параметър, колкото и курсове да има.
+		// An array instead of NOT IN (...): one parameter, however many trips there are.
 		return jdbc.sql("""
 				UPDATE trips
 				SET active = false

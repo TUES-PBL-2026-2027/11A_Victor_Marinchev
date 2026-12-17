@@ -28,7 +28,7 @@ public final class InMemoryStopRepository implements StopRepository {
 
 	@Override
 	public List<Stop> findByCode(String code) {
-		// ORDER BY id: ключовете растат, а LinkedHashMap пази реда на добавяне.
+		// Matches ORDER BY id: keys only grow, and LinkedHashMap keeps insertion order.
 		return db.stops.values().stream()
 				.filter(s -> Objects.equals(s.code(), code))
 				.toList();

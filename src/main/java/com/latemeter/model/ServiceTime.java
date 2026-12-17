@@ -9,20 +9,20 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Час от разписанието като секунди от полунощ на деня на курса.
- * Може да е след 24:00: GTFS записва курс в 01:10 след полунощ като 25:10:00,
- * за да остане в деня, в който курсът е тръгнал.
+ * A timetable time as seconds since midnight of the service day.
+ * It can be past 24:00: GTFS writes a trip at 01:10 after midnight as 25:10:00,
+ * so that it stays in the day on which the trip started.
  */
 public record ServiceTime(int secondsOfDay) implements Comparable<ServiceTime> {
 
 	/**
-	 * Часовете в GTFS на ЦГМ са местно софийско време. Единственото място, където
-	 * е записана зоната: ползват я и delay(), и main(), който я прави зона по
-	 * подразбиране на JVM.
+	 * The times in the Sofia GTFS are local Sofia time. This is the only place that
+	 * defines the zone: delay() uses it, and so does main(), which makes it the
+	 * JVM's default zone.
 	 */
 	public static final ZoneId SOFIA = ZoneId.of("Europe/Sofia");
 
-	/** 47:59:59, същата граница като CHECK в stop_times.scheduled_arrival_sec. */
+	/** 47:59:59, the same limit as the CHECK on stop_times.scheduled_arrival_sec. */
 	public static final int MAX_SECONDS = 48 * 3600 - 1;
 
 	private static final Pattern FORMAT = Pattern.compile("(\\d{1,2}):([0-5]\\d):([0-5]\\d)");
@@ -30,20 +30,20 @@ public record ServiceTime(int secondsOfDay) implements Comparable<ServiceTime> {
 	public ServiceTime {
 		if (secondsOfDay < 0 || secondsOfDay > MAX_SECONDS) {
 			throw new IllegalArgumentException(
-					"Часът по разписание трябва да е между 0 и " + MAX_SECONDS
-							+ " секунди (00:00:00–47:59:59), а е " + secondsOfDay);
+					"Scheduled time must be between 0 and " + MAX_SECONDS
+							+ " seconds (00:00:00–47:59:59), but was " + secondsOfDay);
 		}
 	}
 
-	/** Разбира формата от GTFS: „08:11:00“, „8:11:00“ или „25:10:00“. */
+	/** Accepts the GTFS formats: "08:11:00", "8:11:00" or "25:10:00". */
 	public static ServiceTime parse(String text) {
 		if (text == null) {
-			throw new IllegalArgumentException("Липсва час по разписание");
+			throw new IllegalArgumentException("Scheduled time is missing");
 		}
 		Matcher m = FORMAT.matcher(text.strip());
 		if (!m.matches()) {
 			throw new IllegalArgumentException(
-					"Невалиден час по разписание: \"" + text + "\" (очаква се ЧЧ:ММ:СС, напр. 08:11:00 или 25:10:00)");
+					"Invalid scheduled time: \"" + text + "\" (expected HH:MM:SS, e.g. 08:11:00 or 25:10:00)");
 		}
 		int hours = Integer.parseInt(m.group(1));
 		int minutes = Integer.parseInt(m.group(2));
@@ -52,10 +52,9 @@ public record ServiceTime(int secondsOfDay) implements Comparable<ServiceTime> {
 	}
 
 	/**
-	 * Реалният момент на този час за курс от дадена дата.
-	 * GTFS брои часа от „обед минус 12 часа“, а не от полунощ. Двете съвпадат
-	 * освен в дните на смяна на лятното часово време, когато полунощ е на час
-	 * разстояние от „обед минус 12 часа“.
+	 * GTFS counts the time from "noon minus 12 hours", not from midnight. The two are
+	 * the same except on the days when the clock changes, when midnight is an hour
+	 * away from "noon minus 12 hours".
 	 */
 	public Instant toInstant(LocalDate serviceDate, ZoneId zone) {
 		Objects.requireNonNull(serviceDate, "serviceDate");
@@ -66,7 +65,6 @@ public record ServiceTime(int secondsOfDay) implements Comparable<ServiceTime> {
 				.toInstant();
 	}
 
-	/** Същото като {@link #toInstant(LocalDate, ZoneId)} за София. */
 	public Instant toInstant(LocalDate serviceDate) {
 		return toInstant(serviceDate, SOFIA);
 	}
@@ -76,7 +74,7 @@ public record ServiceTime(int secondsOfDay) implements Comparable<ServiceTime> {
 		return Integer.compare(secondsOfDay, other.secondsOfDay);
 	}
 
-	/** Във формата на GTFS, напр. „25:10:00“. */
+	/** In the GTFS format, e.g. "25:10:00". */
 	@Override
 	public String toString() {
 		return String.format("%02d:%02d:%02d", secondsOfDay / 3600, secondsOfDay / 60 % 60, secondsOfDay % 60);

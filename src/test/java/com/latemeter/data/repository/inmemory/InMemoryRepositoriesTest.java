@@ -2,7 +2,6 @@ package com.latemeter.data.repository.inmemory;
 
 import com.latemeter.data.repository.RepositoryContract;
 
-/** Общите тестове на хранилищата срещу версиите в паметта; без база. */
 class InMemoryRepositoriesTest extends RepositoryContract {
 
 	@Override
