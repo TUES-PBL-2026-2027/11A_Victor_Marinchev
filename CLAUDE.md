@@ -69,6 +69,10 @@ examples – Spring Boot 4.x and Spring 7.x are new.
 - Use case 4: median of the absolute delay via DelayEstimator.
 - Demo: RecordedFeed reads JSON snapshots (written by the record profile);
   a reduced GTFS ZIP in src/main/resources/demo/; a local chart.umd.min.js.
+- The web page is in Bulgarian and English: BG/EN switch, Bulgarian by default,
+  the choice is remembered in the browser. Two dictionaries (bg, en) in the static
+  page (step 9). The API returns data and error codes (e.g. NOT_ENOUGH_DATA),
+  never sentences (steps 6–8). Stop names come from ЦГМ and are not translated.
 - The database password is in `.env`; only `.env.example` is in the repo.
 
 ## Tests
@@ -80,7 +84,7 @@ examples – Spring Boot 4.x and Spring 7.x are new.
 - One step at a time; the next one only when I say so.
 - After each step: what you did, how to run it, what to check.
 - Explain to me briefly in Bulgarian – I have to defend it.
-- Everything in the project is in English: code, names, comments, error messages,
+- Everything for developers is in English: code, names, comments, logs, exceptions,
   documents. Exception: `V1__init.sql` (see above). Comments short, only "why".
 - You do not commit; you suggest a commit message.
 - If something is unclear or contradictory – ask, do not assume.

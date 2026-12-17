@@ -51,5 +51,6 @@ integration tests run only locally, to keep CI fast and simple.
 - Ranking of the tracked lines by punctuality (steps 6–8)
 - REST API for the three passenger features (steps 6–8)
 - Web page with charts (step 9)
+- Bulgarian and English interface (step 9)
 - Demo mode with recorded data, without internet (step 10)
 - README with instructions, architecture diagram and design patterns (step 10)

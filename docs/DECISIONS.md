@@ -94,3 +94,11 @@ why. Code-level details are in the Git history.
 - **`TZ` in compose.yaml stays, as an exception to "the time zone is defined only
   in `ServiceTime.SOFIA`".** Reason: it is the time zone of the database
   container, which cannot read a Java constant.
+- **The interface is in Bulgarian and English, with a BG/EN switch.** Bulgarian is
+  the default and the choice is remembered in the browser. The translations are two
+  dictionaries (bg and en) in the static page. Stop names come from ЦГМ and are not
+  translated. Text for developers (code, comments, logs, exceptions) stays in
+  English only.
+- **The API returns data and error codes (e.g. NOT_ENOUGH_DATA), not sentences.**
+  Rejected: ready-made text from the API. Reason: the page translates the codes,
+  so all translations are in one place and the API does not depend on the language.
