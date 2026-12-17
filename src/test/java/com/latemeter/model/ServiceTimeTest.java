@@ -1,0 +1,66 @@
+package com.latemeter.model;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.time.LocalDate;
+import java.time.ZonedDateTime;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class ServiceTimeTest {
+
+	private static final LocalDate SERVICE_DATE = LocalDate.of(2026, 12, 15);
+
+	@Test
+	void parsesOrdinaryTime() {
+		ServiceTime time = ServiceTime.parse("08:11:00");
+
+		assertEquals(8 * 3600 + 11 * 60, time.secondsOfDay());
+		assertEquals("08:11:00", time.toString());
+		assertEquals(ZonedDateTime.of(2026, 12, 15, 8, 11, 0, 0, ServiceTime.SOFIA).toInstant(),
+				time.toInstant(SERVICE_DATE));
+	}
+
+	@Test
+	void parsesSingleDigitHour() {
+		assertEquals(ServiceTime.parse("08:11:00"), ServiceTime.parse("8:11:00"));
+	}
+
+	@Test
+	void timeAfterMidnightFallsOnNextCalendarDay() {
+		ServiceTime time = ServiceTime.parse("25:10:00");
+
+		assertEquals(25 * 3600 + 10 * 60, time.secondsOfDay());
+		assertEquals("25:10:00", time.toString());
+		assertEquals(ZonedDateTime.of(2026, 12, 16, 1, 10, 0, 0, ServiceTime.SOFIA).toInstant(),
+				time.toInstant(SERVICE_DATE));
+	}
+
+	@Test
+	void countsFromNoonMinusTwelveHoursOnDaylightSavingDay() {
+		// На 29.03.2026 в София часовникът скача от 03:00 на 04:00.
+		// 08:00 по разписание трябва да е 08:00 на часовника, а не 09:00.
+		LocalDate dstDay = LocalDate.of(2026, 3, 29);
+
+		assertEquals(ZonedDateTime.of(2026, 3, 29, 8, 0, 0, 0, ServiceTime.SOFIA).toInstant(),
+				ServiceTime.parse("08:00:00").toInstant(dstDay));
+	}
+
+	@ParameterizedTest
+	@NullAndEmptySource
+	@ValueSource(strings = { "abc", "08:11", "08:60:00", "08:11:60", "-1:00:00", "123:00:00", "08.11.00",
+			"48:00:00" })
+	void rejectsInvalidInput(String text) {
+		assertThrows(IllegalArgumentException.class, () -> ServiceTime.parse(text));
+	}
+
+	@Test
+	void rejectsSecondsOutsideRange() {
+		assertThrows(IllegalArgumentException.class, () -> new ServiceTime(-1));
+		assertThrows(IllegalArgumentException.class, () -> new ServiceTime(ServiceTime.MAX_SECONDS + 1));
+	}
+}
