@@ -1,6 +1,7 @@
 package com.latemeter.data.repository;
 
 import java.util.List;
+import java.util.Set;
 
 import com.latemeter.model.Stop;
 
@@ -15,4 +16,7 @@ public interface StopRepository {
 
 	/** A list, because the code shown at the stop is not unique in the schema. */
 	List<Stop> findByCode(String code);
+
+	/** Ordered by id; unknown ids are left out. */
+	List<Stop> findByIds(Set<Integer> ids);
 }

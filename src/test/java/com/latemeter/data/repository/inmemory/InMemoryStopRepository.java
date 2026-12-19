@@ -2,6 +2,7 @@ package com.latemeter.data.repository.inmemory;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import com.latemeter.data.repository.StopRepository;
 import com.latemeter.model.Stop;
@@ -31,6 +32,13 @@ public final class InMemoryStopRepository implements StopRepository {
 		// Matches ORDER BY id: keys only grow, and LinkedHashMap keeps insertion order.
 		return db.stops.values().stream()
 				.filter(s -> Objects.equals(s.code(), code))
+				.toList();
+	}
+
+	@Override
+	public List<Stop> findByIds(Set<Integer> ids) {
+		return db.stops.values().stream()
+				.filter(s -> ids.contains(s.id()))
 				.toList();
 	}
 }

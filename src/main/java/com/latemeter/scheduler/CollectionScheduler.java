@@ -1,0 +1,84 @@
+package com.latemeter.scheduler;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.Set;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+import com.latemeter.data.feed.RealtimeFeedException;
+import com.latemeter.service.ArrivalCollector;
+import com.latemeter.service.CollectionReport;
+
+/** Runs the collection all the time and writes a short summary in the log every few minutes. */
+@Component
+public class CollectionScheduler {
+
+	private static final Logger log = LoggerFactory.getLogger(CollectionScheduler.class);
+
+	private static final Duration SUMMARY_PERIOD = Duration.ofMinutes(5);
+
+	private final ArrivalCollector collector;
+	private final Clock clock;
+
+	private Instant summaryStart;
+	private int downloads;
+	private int failures;
+	private int vehicles;
+	private int recorded;
+	private int duplicates;
+	private final Set<String> unknownTrips = new HashSet<>();
+
+	public CollectionScheduler(ArrivalCollector collector, Clock clock) {
+		this.collector = collector;
+		this.clock = clock;
+		this.summaryStart = clock.instant();
+	}
+
+	@Scheduled(fixedDelayString = "${latemeter.realtime.poll-interval}")
+	public void collect() {
+		try {
+			add(collector.collect());
+		}
+		catch (RealtimeFeedException e) {
+			// No stack trace: during an outage this repeats every few seconds.
+			failures++;
+			log.warn("{}: {}", e.getMessage(), String.valueOf(e.getCause()));
+		}
+		catch (RuntimeException e) {
+			failures++;
+			log.error("Collection round failed, the next one will try again", e);
+		}
+		logSummaryIfDue();
+	}
+
+	private void add(CollectionReport report) {
+		downloads++;
+		vehicles += report.vehicles();
+		recorded += report.recorded();
+		duplicates += report.duplicates();
+		unknownTrips.addAll(report.unknownTrips());
+	}
+
+	private void logSummaryIfDue() {
+		Instant now = clock.instant();
+		if (now.isBefore(summaryStart.plus(SUMMARY_PERIOD))) {
+			return;
+		}
+		log.info("Collection: {} downloads ({} failed rounds), {} vehicle positions on the tracked lines, "
+				+ "{} arrivals recorded, {} duplicates, {} unknown trips skipped",
+				downloads, failures, vehicles, recorded, duplicates, unknownTrips.size());
+		summaryStart = now;
+		downloads = 0;
+		failures = 0;
+		vehicles = 0;
+		recorded = 0;
+		duplicates = 0;
+		unknownTrips.clear();
+	}
+}

@@ -1,5 +1,7 @@
 package com.latemeter.data.repository.inmemory;
 
+import java.util.List;
+
 import com.latemeter.data.repository.RouteRepository;
 import com.latemeter.model.Route;
 
@@ -21,5 +23,10 @@ public final class InMemoryRouteRepository implements RouteRepository {
 		Route saved = new Route(id, route.gtfsRouteId(), route.shortName(), route.vehicleType());
 		db.routes.put(id, saved);
 		return saved;
+	}
+
+	@Override
+	public List<Route> findAll() {
+		return List.copyOf(db.routes.values());
 	}
 }

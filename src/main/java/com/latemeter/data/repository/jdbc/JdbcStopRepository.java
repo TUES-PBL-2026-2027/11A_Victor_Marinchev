@@ -3,6 +3,7 @@ package com.latemeter.data.repository.jdbc;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -50,6 +51,19 @@ public class JdbcStopRepository implements StopRepository {
 				ORDER BY id
 				""")
 				.param("code", code)
+				.query(JdbcStopRepository::mapStop)
+				.list();
+	}
+
+	@Override
+	public List<Stop> findByIds(Set<Integer> ids) {
+		return jdbc.sql("""
+				SELECT id, gtfs_stop_id, code, name, latitude, longitude
+				FROM stops
+				WHERE id = ANY(?)
+				ORDER BY id
+				""")
+				.param(ids.toArray(Integer[]::new))
 				.query(JdbcStopRepository::mapStop)
 				.list();
 	}

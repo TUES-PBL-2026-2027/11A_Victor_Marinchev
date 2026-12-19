@@ -144,3 +144,71 @@ ids. This is a conclusion from the data, not a promise by ЦГМ.
   Reason: only quoted fields are needed, and it is about 100 lines with tests.
 - **calendar.txt stops the import with an error.** Reason: ЦГМ uses only
   calendar_dates.txt; ignoring a new calendar.txt would silently lose trips.
+
+## 2026-12-17 – Step 5: check of the real-time feed
+187 downloads between 22:28 and 23:02, about 280 vehicles in each, 37–40 of them on the
+tracked lines in the downloads that were counted. This is evening data; a daytime check
+is still to be made.
+
+| Question | Result |
+|---|---|
+| trip_id, route_id, stop_id, vehicle timestamp | always present |
+| current_stop_sequence, start_date | never present |
+| current_status | always IN_TRANSIT_TO, never STOPPED_AT |
+| trip_id on the tracked lines | always found in the imported timetable |
+| How often a vehicle reports | about every 5 seconds |
+| Change of stop_id | 709 changes, all to the next stop of the trip |
+| Distance to the old stop at the change | before: 30 m or more; after: median 11 m |
+| Tracked trips that pass a stop twice | none |
+
+So stop_id is the next stop, and it changes when the vehicle comes within about 30 m of it.
+
+- **Arrival at stop N is the first snapshot in which stop_id changes from N to N+1.**
+  The stop sequence comes from stop_id and the timetable. Rejected: the first STOPPED_AT
+  snapshot. Reason: ЦГМ never sends it, so that code would never run.
+- **An arrival is recorded only if the change itself was seen.** Not recorded: skipped
+  stops, the first snapshot of a trip, and a change after more than 60 seconds without
+  news from the vehicle. Reason: the moment of arrival would be a guess.
+- **The first and the last stop of a trip are not recorded.** A trip appears in the feed
+  already heading to its second stop, and after the last stop the vehicle disappears or
+  starts another trip. Rejected: "disappeared = arrived at the last stop". Reason: a lost
+  signal would look like an arrival.
+- **If a stop is in the trip twice, the next sequence after the last known one is used;
+  if it is still unclear, the stop is skipped with a warning.** No tracked line needs this
+  today; a future one may.
+- **The service date rule stays: start_date, otherwise the closest by timetable.** Today
+  only the second half is used, because the feed has no start_date.
+- **The feed is downloaded every 15 seconds.** Rejected: 5 seconds. Reason: three times
+  the traffic for a precision that does not matter for delays in minutes.
+
+## 2026-12-17 – Step 5: collection
+- **Library: gtfs-realtime-bindings 0.2.0, the official one from MobilityData.**
+  Its protobuf-java version is managed by Spring Boot.
+- **Adapter: RealtimeFeed (Target), GtfsRealtimeClient (Adaptee), GtfsRealtimeFeedAdapter.**
+  Reason: the protobuf classes stay in the data layer.
+- **VehicleSnapshot also has the line's GTFS id.** Reason: most vehicles in the feed are on
+  lines we do not track; without it they would all be counted as unknown trips.
+- **A trip that is missing from the downloads is forgotten after 60 seconds, the same limit
+  as for silence.** Rejected: forgetting it at once. Reason: in the evening recording 8 trips in
+  the whole network (none on the tracked lines) disappeared and then returned; forgetting
+  such a trip at once would lose its next arrival. "Now" is the newest vehicle timestamp, not the clock, so that
+  recorded data works too.
+
+## 2026-12-19 – Step 5: daytime check
+Saturday 13:02–13:14: the application ran for 10 minutes while 132 snapshots were recorded
+separately every 5 seconds. Every service of the tracked lines that runs today is a weekend
+service (89–93% weekend dates); there is no one-day or holiday service.
+
+| Question | Result |
+|---|---|
+| Vehicles per download | 382–403 in all, 50–54 on the tracked lines |
+| current_stop_sequence, start_date, STOPPED_AT | never present, as in the evening |
+| Unknown or inactive trips on the tracked lines | none; all 66 trips seen are WEEKEND |
+| Change of stop_id | 288 changes, all to the next stop of the trip |
+| Distance to the old stop at the change | before: median 48 m (3 of 286 at 12–15 m, all tram 11); after: median 18 m |
+| Arrivals stored by the application | 292 on all nine lines, all WEEKEND, none at the first or last stop |
+| Stored vs. recorded separately | all 273 arrivals in the common window stored, none extra; the stored moment is 0–15 s later |
+| Delay | −2.3 to +13.1 min, median +2.4 min |
+
+The evening conclusions hold. The distance is less regular than in the evening, so
+"within about 30 m" is only approximate; no rule depends on it.

@@ -9,7 +9,8 @@ import com.latemeter.model.LineKey;
 
 /** The latemeter section of application.yml. */
 @ConfigurationProperties("latemeter")
-public record LateMeterProperties(List<LineKey> trackedLines, ScheduleProperties schedule) {
+public record LateMeterProperties(List<LineKey> trackedLines, ScheduleProperties schedule,
+		RealtimeProperties realtime) {
 
 	public LateMeterProperties {
 		if (trackedLines == null || trackedLines.isEmpty()) {
@@ -18,9 +19,16 @@ public record LateMeterProperties(List<LineKey> trackedLines, ScheduleProperties
 		if (schedule == null || schedule.source() == null) {
 			throw new IllegalArgumentException("latemeter.schedule.source is missing");
 		}
+		if (realtime == null || realtime.source() == null) {
+			throw new IllegalArgumentException("latemeter.realtime.source is missing");
+		}
 	}
 
 	/** @param source a web address, or a local file written as file:path/to/gtfs.zip */
 	public record ScheduleProperties(Resource source) {
+	}
+
+	/** @param source the web address of the vehicle positions, or a local file with one download */
+	public record RealtimeProperties(Resource source) {
 	}
 }

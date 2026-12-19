@@ -4,10 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -48,6 +50,19 @@ class ServiceTimeTest {
 
 		assertEquals(ZonedDateTime.of(2026, 3, 29, 8, 0, 0, 0, ServiceTime.SOFIA).toInstant(),
 				ServiceTime.parse("08:00:00").toInstant(dstDay));
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+			"08:00:00, 2026-12-15T08:10, 2026-12-15",
+			"25:10:00, 2026-12-16T01:12, 2026-12-15",
+			"24:05:00, 2026-12-15T23:58, 2026-12-15",
+			"00:05:00, 2026-12-15T23:58, 2026-12-16",
+			"47:50:00, 2026-12-17T00:05, 2026-12-15",
+			"25:10:00, 2026-03-29T01:12, 2026-03-28" })
+	void findsTheServiceDateClosestToAMoment(String scheduled, LocalDateTime moment, LocalDate expected) {
+		assertEquals(expected, ServiceTime.parse(scheduled)
+				.closestServiceDate(moment.atZone(ServiceTime.SOFIA).toInstant()));
 	}
 
 	@ParameterizedTest

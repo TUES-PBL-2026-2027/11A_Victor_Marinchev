@@ -1,10 +1,13 @@
 package com.latemeter.data.repository.jdbc;
 
+import java.util.List;
+
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import com.latemeter.data.repository.RouteRepository;
 import com.latemeter.model.Route;
+import com.latemeter.model.VehicleType;
 
 @Repository
 public class JdbcRouteRepository implements RouteRepository {
@@ -31,5 +34,13 @@ public class JdbcRouteRepository implements RouteRepository {
 				.query(Integer.class)
 				.single();
 		return new Route(id, route.gtfsRouteId(), route.shortName(), route.vehicleType());
+	}
+
+	@Override
+	public List<Route> findAll() {
+		return jdbc.sql("SELECT id, gtfs_route_id, short_name, vehicle_type FROM routes ORDER BY id")
+				.query((rs, rowNum) -> new Route(rs.getInt("id"), rs.getString("gtfs_route_id"),
+						rs.getString("short_name"), VehicleType.valueOf(rs.getString("vehicle_type"))))
+				.list();
 	}
 }

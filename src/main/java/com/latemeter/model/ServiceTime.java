@@ -1,12 +1,15 @@
 package com.latemeter.model;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.Comparator;
 import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * A timetable time as seconds since midnight of the service day.
@@ -62,6 +65,18 @@ public record ServiceTime(int secondsOfDay) implements Comparable<ServiceTime> {
 				.minusHours(12)
 				.plusSeconds(secondsOfDay)
 				.toInstant();
+	}
+
+	/**
+	 * The service date on which this scheduled time is closest to the given moment.
+	 * 25:10 seen at 01:12 belongs to the previous day, and 00:05 seen at 23:58 to the next.
+	 */
+	public LocalDate closestServiceDate(Instant moment) {
+		LocalDate day = moment.atZone(SOFIA).toLocalDate();
+		// Two days back, because a scheduled time can be almost 48 hours after midnight.
+		return Stream.of(day.minusDays(2), day.minusDays(1), day, day.plusDays(1))
+				.min(Comparator.comparing(date -> Duration.between(toInstant(date), moment).abs()))
+				.orElseThrow();
 	}
 
 	@Override

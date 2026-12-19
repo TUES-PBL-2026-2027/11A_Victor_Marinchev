@@ -1,2 +1,4 @@
 /mvnw text eol=lf
 *.cmd text eol=crlf
+# Without this Git may take a small protobuf file for text and change its line endings.
+*.pb binary

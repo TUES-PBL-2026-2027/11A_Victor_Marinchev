@@ -19,6 +19,11 @@ latemeter:
     source: https://gtfs.sofiatraffic.bg/api/v1/static
     # Every day at 04:30: a new timetable is published at about 03:30.
     import-cron: "0 30 4 * * *"
+  realtime:
+    source: https://gtfs.sofiatraffic.bg/api/v1/vehicle-positions
+    # The real moment of arrival is known to about this precision. The vehicles report
+    # every 5 seconds or so; 15 seconds is enough for delays measured in minutes.
+    poll-interval: 15s
   # Lines are identified by number AND vehicle type: tram 5 and trolleybus 5 differ.
   # Adding a line = one more entry here + restart.
   tracked-lines:

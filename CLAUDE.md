@@ -56,11 +56,18 @@ in pom.xml (or the library's source code), not memory or old examples.
 - A tracked line missing from the timetable: warning in the log, continue.
 - If the GTFS download fails, the ZIP is empty or has none of the tracked lines:
   the import stops and deactivates nothing.
-- Arrival at stop N: the first STOPPED_AT snapshot for N, otherwise the first one
-  heading to N+1. Skipped stops are not recorded. No detection by distance if the
-  feed provides current_stop_sequence (to be checked in step 5).
-- The README must mention two limitations: no delays on days with a one-day
-  timetable (31 Dec, 1 Jan), and a slightly larger delay when STOPPED_AT is missed.
+- Arrival at stop N: the first snapshot in which stop_id changes from N to N+1 (the feed
+  has no current_stop_sequence and no STOPPED_AT). The time is the vehicle's timestamp;
+  the sequence comes from stop_id and the timetable.
+- Not recorded: skipped stops, a change that was not seen (start in the middle of a trip,
+  over 60 s of silence), the first and the last stop of a trip.
+- A trip missing from the downloads is forgotten after the same 60 s, not at once.
+- A stop that is in the trip twice: the next sequence after the last known one; if still
+  unclear, skip it and write a warning in the log.
+- The feed is downloaded every 15 s (`latemeter.realtime.poll-interval`).
+- The README must mention three limitations: no delays on days with a one-day
+  timetable (31 Dec, 1 Jan); no delays for the first and the last stop of a trip;
+  the moment of arrival is known to about 15 seconds.
 - A duplicate observation (same trip, stop and service date): the first one is kept.
 - Service date: start_date from the feed, otherwise the closest by timetable.
 - Use case 2: grouped by scheduled hour 0–23.
@@ -95,10 +102,11 @@ in pom.xml (or the library's source code), not memory or old examples.
   (what the program can do, written for people) yourself.
 - Add every new decision we make together to the matching section.
 - Do not change or remove an existing decision without my explicit "yes".
-- Keep this file short; if it grows past ~100 lines, suggest what to cut.
+- Keep this file short; if it grows past ~120 lines, suggest what to cut.
 - Record every important decision (technology, approach, rejected alternative)
   as a short entry in docs/DECISIONS.md: date, what, what was rejected and why.
   No session details – the code history is in Git.
 
 ## Progress
-Step 4 of 10 is done; next is step 5 (real-time adapter and collection). Details: docs/STATUS.md
+Step 5 of 10 (real-time collection) is done, including the daytime check of 19 Dec.
+Next: step 6. Details: docs/STATUS.md

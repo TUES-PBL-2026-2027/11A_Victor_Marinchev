@@ -171,6 +171,27 @@ public abstract class RepositoryContract {
 	}
 
 	@Test
+	void allLinesAreFoundWithTheirKeys() {
+		assertEquals(List.of(), repos.routes().findAll());
+		Route tram = repos.routes().upsert(new Route(null, "TM5", "5", VehicleType.TRAM));
+		Route bus = repos.routes().upsert(new Route(null, "A91", "604", VehicleType.BUS));
+		repos.routes().upsert(tram);
+
+		assertEquals(List.of(tram, bus), repos.routes().findAll());
+	}
+
+	@Test
+	void stopsAreFoundByIds() {
+		Stop first = repos.stops().upsert(new Stop(null, "S1", "0001", "НДК", 42.684512, 23.318611));
+		Stop second = repos.stops().upsert(new Stop(null, "S2", null, "Княжево", 42.661111, 23.242222));
+		repos.stops().upsert(new Stop(null, "S3", "0003", "Център", 42.697222, 23.321111));
+
+		assertEquals(List.of(first, second),
+				repos.stops().findByIds(Set.of(second.id(), first.id(), first.id() + 1000)));
+		assertEquals(List.of(), repos.stops().findByIds(Set.of()));
+	}
+
+	@Test
 	void deactivatesTripsMissingFromNewTimetable() {
 		Route route = repos.routes().upsert(new Route(null, "TM5", "5", VehicleType.TRAM));
 		for (String id : List.of("A", "B", "C")) {
