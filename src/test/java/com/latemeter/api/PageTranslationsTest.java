@@ -106,7 +106,10 @@ class PageTranslationsTest {
 
 	@Test
 	void everyKeyThePageUsesExists() throws IOException {
-		Set<String> prefixes = keys("bg").stream().map(key -> key.substring(0, key.indexOf('.') + 1))
+		// Only dotted keys: "loading" would give the empty prefix and turn every dotted string
+		// (e.g. the localStorage name "latemeter.mapBackground") into a key.
+		Set<String> prefixes = keys("bg").stream().filter(key -> key.contains("."))
+				.map(key -> key.substring(0, key.indexOf('.') + 1))
 				.collect(Collectors.toSet());
 		Set<String> used = new TreeSet<>(matches(HTML_KEY, read("static/index.html")));
 		// Plain string literals in app.js that look like keys; keys built at run time are

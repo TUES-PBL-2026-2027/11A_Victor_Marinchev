@@ -56,6 +56,18 @@ class StaticPageTest {
 		}
 	}
 
+	/** The road colours of the street tiles look like delay colours, so they start grey. */
+	@Test
+	void theStreetMapIsGreyUntilThePassengerChoosesColour() throws IOException {
+		assertTrue(read("static/index.html").contains("name=\"map-background\" value=\"grey\" checked"),
+				"the grey map is not the checked option");
+		// The page also falls back to the first one when nothing (or something unknown) is remembered.
+		assertTrue(read("static/app.js").contains("MAP_BACKGROUNDS = [\"grey\", \"colour\"]"),
+				"grey is not the first background in app.js");
+		assertTrue(read("static/styles.css").contains(".map-box.grey-tiles .leaflet-tile-pane"),
+				"the grey filter does not target only the tiles");
+	}
+
 	private static URL resource(String path) {
 		return StaticPageTest.class.getClassLoader().getResource(path);
 	}

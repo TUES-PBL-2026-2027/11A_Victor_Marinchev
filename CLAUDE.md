@@ -95,6 +95,7 @@ in pom.xml (or the library's source code), not memory or old examples.
   counts for neither segment); median, min 3. Direction without schema change: most frequent variant,
   then the most frequent ending elsewhere. Map: local Leaflet + OSM tiles, straight segments,
   ≤0 / ≤30 / ≤60 / >60 s green/yellow/orange/red, grey dashed NOT_ENOUGH_DATA. History, not live.
+  Tiles grey by default (CSS filter on the tile pane only); switch to colour, remembered in the browser.
 - Stop search: stops of active trips, code or part of the name, case ignored, at most 20;
   the URL uses the internal stop id.
 - The web page has a BG/EN switch: Bulgarian by default, remembered in the browser,

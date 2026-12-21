@@ -504,3 +504,14 @@ Check on port 8081 in a temporary schema (dropped afterwards), demo mode with th
   loading it each time costs nothing noticeable.
 - **`StaticFilesCachingTest` starts only the web part with the real application.yml, without a
   database.** It fails with the old settings (checked).
+## 2026-12-21 – Grey street map by default
+
+- **The street tiles are grey by default, with a "Grey map / Colour map" switch above the map.**
+  OpenStreetMap draws motorways pink-red, main roads orange and secondary roads yellow, the same
+  colours as the delay steps, so roads outside the city looked late. Grey is a CSS filter on the
+  tile pane only (`grayscale(1)`, a little lighter in the light theme and darker in the dark one),
+  so the segments, the stops and the "© OpenStreetMap contributors" line keep their colours. The
+  choice is remembered in the browser (localStorage, as the language; without it the page just
+  forgets). Rejected: another tile style (e.g. a grey basemap from another provider), which would
+  be one more outside service with its own license and terms; and changing the delay colours,
+  which are the validated status palette. Checked in both themes, at 375 px, in BG and EN.

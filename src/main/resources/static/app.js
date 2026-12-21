@@ -21,6 +21,9 @@
 	const HEAT_NO_DATA = { color: "--heat-none", weight: 3, dashArray: "6 6" };
 	const SOFIA_CENTER = [42.6977, 23.3219];
 	const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+	// Grey by default: the red and orange roads of the tiles look like delays.
+	const MAP_BACKGROUNDS = ["grey", "colour"];
+	const MAP_BACKGROUND_KEY = "latemeter.mapBackground";
 
 	const state = {
 		tab: "line",
@@ -870,6 +873,34 @@
 	const segmentName = (from, to) => `${from.name} → ${to.name}`;
 	const stopLabel = (stop) => (stop.code ? `${stop.name} (${stop.code})` : stop.name);
 
+	// localStorage can be missing or blocked (private mode); the page then just forgets, as with the language.
+	function storedMapBackground() {
+		try {
+			const stored = localStorage.getItem(MAP_BACKGROUND_KEY);
+			return MAP_BACKGROUNDS.includes(stored) ? stored : MAP_BACKGROUNDS[0];
+		}
+		catch {
+			return MAP_BACKGROUNDS[0];
+		}
+	}
+
+	/** A class on the box, so it works before the map exists; the CSS greys only the tiles. */
+	function setMapBackground(value, remember) {
+		const background = MAP_BACKGROUNDS.includes(value) ? value : MAP_BACKGROUNDS[0];
+		$("map-canvas").classList.toggle("grey-tiles", background === "grey");
+		document.querySelectorAll("input[name=map-background]").forEach((radio) => {
+			radio.checked = radio.value === background;
+		});
+		if (remember) {
+			try {
+				localStorage.setItem(MAP_BACKGROUND_KEY, background);
+			}
+			catch {
+				// Not remembered, still switched.
+			}
+		}
+	}
+
 	function ensureMap() {
 		if (leafletMap) {
 			// The box may have changed size while the tab was hidden.
@@ -1088,6 +1119,9 @@
 			state.mapDayTypeChosen = true;
 			loadSegments();
 		});
+		setMapBackground(storedMapBackground(), false);
+		document.querySelectorAll("input[name=map-background]").forEach((radio) =>
+			radio.addEventListener("change", () => setMapBackground(radio.value, true)));
 		// The answer has all 24 hours: the slider needs no new request.
 		$("map-hour").addEventListener("input", () => {
 			state.mapHour = Number($("map-hour").value);

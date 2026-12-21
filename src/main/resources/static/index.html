@@ -148,6 +148,12 @@
 						<option value="WEEKEND" data-i18n="dayType.WEEKEND"></option>
 					</select>
 				</label>
+				<!-- Grey by default: the road colours of the tiles look like delay colours. -->
+				<fieldset class="segmented" id="map-background">
+					<legend data-i18n="map.background"></legend>
+					<label><input type="radio" name="map-background" value="grey" checked><span data-i18n="map.background.grey"></span></label>
+					<label><input type="radio" name="map-background" value="colour"><span data-i18n="map.background.colour"></span></label>
+				</fieldset>
 			</div>
 			<p class="message" id="map-message" role="status" hidden></p>
 			<article class="card" id="map-result" hidden>

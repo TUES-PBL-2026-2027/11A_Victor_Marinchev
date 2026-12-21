@@ -81,7 +81,9 @@ follow; the published data has no directions, so the program finds them itself. 
 each stretch is green (no time lost), yellow (up to 30 seconds), orange (up to a minute) or red
 (more), and grey where there is too little data; a slider chooses the hour, pointing at a stretch
 shows the number and how many arrivals it is based on, and a table under the map lists the same
-numbers. The streets come from OpenStreetMap; without internet the route is still drawn. Try it
+numbers. The streets come from OpenStreetMap, shown in grey by default so that their red and
+orange roads are not mistaken for delays; a switch shows them in colour, and the page remembers
+the choice. Without internet the route is still drawn. Try it
 on the "Delay map" tab: with one weekday of data, bus 604 at 15:00 already has 22 of its 24
 stretches coloured.
 
@@ -153,7 +155,7 @@ marked inactive instead of deleted, so the history is kept. Try it against the
 real database with `docker compose up -d`, then `./mvnw verify -Pit`.
 
 ### Automated tests
-`./mvnw test` runs 263 tests in a few seconds, without a database or internet
+`./mvnw test` runs 264 tests in a few seconds, without a database or internet
 access once the libraries are downloaded. They also check that the Bulgarian and the
 English texts of the page have the same entries, that every code the API can return
 has a translation, that every file the page loads is part of the program, each library
