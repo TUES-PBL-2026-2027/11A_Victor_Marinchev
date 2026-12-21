@@ -15,20 +15,24 @@ import com.latemeter.model.DayType;
 import com.latemeter.model.LineKey;
 import com.latemeter.service.DelayStatisticsService;
 import com.latemeter.service.LineStatistics;
+import com.latemeter.service.SegmentDelayService;
 import com.latemeter.service.TrackedLines;
 
-/** The tracked lines and use case 2, the delays of a line by hour. */
+/** The tracked lines, use case 2 (the delays of a line by hour) and the heat map of a line. */
 @RestController
 @RequestMapping("/api/lines")
 public class LineController {
 
 	private final TrackedLines trackedLines;
 	private final DelayStatisticsService statistics;
+	private final SegmentDelayService segments;
 	private final Clock clock;
 
-	public LineController(TrackedLines trackedLines, DelayStatisticsService statistics, Clock clock) {
+	public LineController(TrackedLines trackedLines, DelayStatisticsService statistics, SegmentDelayService segments,
+			Clock clock) {
 		this.trackedLines = trackedLines;
 		this.statistics = statistics;
+		this.segments = segments;
 		this.clock = clock;
 	}
 
@@ -50,6 +54,25 @@ public class LineController {
 				.map(dayType -> dayTypeHours(result, dayType))
 				.toList();
 		return new LineStatisticsDto(LineDto.of(line), period.from(), period.to(), dayTypes);
+	}
+
+	/**
+	 * The heat map: the delay the line adds between neighbouring stops, by hour.
+	 *
+	 * @param type    e.g. TRAM; case ignored
+	 * @param dayType WEEKDAY or WEEKEND; by default the type of today's date
+	 */
+	@GetMapping("/{type}/{number}/segments")
+	public LineSegmentsDto segments(@PathVariable("type") String type, @PathVariable("number") String number,
+			@RequestParam(name = "dayType", required = false) String dayType,
+			@RequestParam(name = "from", required = false) String from,
+			@RequestParam(name = "to", required = false) String to) {
+		LineKey line = trackedLines.find(type, number).orElseThrow(() -> new ApiException(ErrorCode.UNKNOWN_LINE));
+		LocalDate today = LocalDate.now(clock);
+		DayType chosenDayType = RequestParameters.dayType(dayType, today);
+		DateRange period = RequestParameters.period(from, to, today);
+		return LineSegmentsDto.of(segments.segments(line, chosenDayType, period), chosenDayType, period.from(),
+				period.to());
 	}
 
 	private static LineStatisticsDto.DayTypeHours dayTypeHours(LineStatistics result, DayType dayType) {

@@ -257,6 +257,22 @@ public abstract class RepositoryContract {
 	}
 
 	@Test
+	void activeTripsOfALineAreFoundByDayTypeInIdOrder() {
+		Fixture f = fixture(); // T1, tram 5, weekday
+		Trip second = trip("T2", f.route(), DayType.WEEKDAY, true);
+		trip("SAT", f.route(), DayType.WEEKEND, true);
+		trip("OLD", f.route(), DayType.WEEKDAY, true);
+		Route trolleybus5 = repos.routes().upsert(new Route(null, "TB5", "5", VehicleType.TROLLEYBUS));
+		trip("TB", trolleybus5, DayType.WEEKDAY, true);
+		repos.trips().deactivateAllExcept(Set.of("T1", "T2", "SAT", "TB"));
+
+		assertEquals(List.of(f.trip(), second), repos.trips().findActiveByLine(TRAM_5, DayType.WEEKDAY));
+		assertEquals(List.of("SAT"), repos.trips().findActiveByLine(TRAM_5, DayType.WEEKEND).stream()
+				.map(Trip::gtfsTripId).toList());
+		assertEquals(List.of(), repos.trips().findActiveByLine(new LineKey("6", VehicleType.TRAM), DayType.WEEKDAY));
+	}
+
+	@Test
 	void stopTimesAreUpsertedAndFoundByTripAndSequence() {
 		Fixture f = fixture();
 

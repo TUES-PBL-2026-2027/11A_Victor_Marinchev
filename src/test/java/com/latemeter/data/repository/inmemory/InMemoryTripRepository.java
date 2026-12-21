@@ -5,6 +5,8 @@ import java.util.Optional;
 import java.util.Set;
 
 import com.latemeter.data.repository.TripRepository;
+import com.latemeter.model.DayType;
+import com.latemeter.model.LineKey;
 import com.latemeter.model.Trip;
 
 public final class InMemoryTripRepository implements TripRepository {
@@ -51,6 +53,14 @@ public final class InMemoryTripRepository implements TripRepository {
 		// Matches ORDER BY id: keys only grow, and LinkedHashMap keeps insertion order.
 		return db.trips.values().stream()
 				.filter(t -> ids.contains(t.id()))
+				.toList();
+	}
+
+	@Override
+	public List<Trip> findActiveByLine(LineKey line, DayType dayType) {
+		return db.trips.values().stream()
+				.filter(t -> t.active() && t.dayType() == dayType)
+				.filter(t -> db.routes.get(t.routeId()).lineKey().equals(line))
 				.toList();
 	}
 }

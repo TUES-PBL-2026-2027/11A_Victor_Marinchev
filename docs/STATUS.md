@@ -1,18 +1,19 @@
 # LateMeter – status
-Last updated: 2026-12-21, after step 10
+Last updated: 2026-12-21, after step 11
 
 The program keeps the official timetable of nine lines up to date in its database.
 It also records when the vehicles of these lines reach their stops, and it can compute
-three things from these records: the delays of a line by hour, a realistic timetable for
-a stop, and a ranking of the lines. A web page in Bulgarian and English shows them with
-charts and tables; they can also be requested over HTTP as JSON.
+four things from these records: the delays of a line by hour, a realistic timetable for
+a stop, a ranking of the lines, and a map of where along its route a line loses time. A web
+page in Bulgarian and English shows them with charts, a map and tables; they can also be
+requested over HTTP as JSON.
 
 Before the first run, copy `.env.example` to `.env` and set a password.
 
 ## Working
 
 ### Web page
-While the program runs, `http://localhost:8080` shows three tabs. "Line by hour" draws the
+While the program runs, `http://localhost:8080` shows four tabs. "Line by hour" draws the
 typical delay of a chosen line for every hour of the day, weekdays and weekends as two lines;
 an hour with too few arrivals is left as a gap, and pointing at it shows how many there were.
 "Realistic timetable" finds a stop by its code or part of its name while you type and lists
@@ -21,9 +22,12 @@ on ("by trip" or "by hour"); a switch chooses the typical or the cautious (90%) 
 Choosing a row opens a chart of that trip at that stop day by day: a bar per day, below zero
 when it came early, and a dashed line of the estimate. "Ranking" shows the lines from the most to the least
 punctual as a bar chart and a table, with the lines without enough data listed separately.
-One period at the top applies to all three tabs; empty means the last 28 days. A БГ/EN switch
+"Delay map" draws the route of a line on a map of Sofia and colours every stretch between two
+stops by how much delay the line adds there (see below).
+One period at the top applies to all four tabs; empty means the last 28 days. A БГ/EN switch
 changes the language and is remembered; stop names stay as ЦГМ publishes them. The page works
-without internet (the charts library is part of the program), reads well on a phone, follows
+without internet (the charts and map libraries are part of the program; only the streets under
+the map need internet), reads well on a phone, follows
 the light or dark theme of the system, and credits the data source at the bottom. Try it with
 `./mvnw spring-boot:run`, then open `http://localhost:8080`.
 
@@ -32,7 +36,8 @@ While the program runs, the three features and two helpers answer at `http://loc
 the list of tracked lines (`/lines`), a search for stops by code or part of the name
 (`/stops?query=септ`), a line's delays by hour (`/lines/TRAM/20/statistics`), a stop's
 realistic timetable (`/stops/204/timetable?mode=percentile`), one trip of it day by day
-(`/stops/204/lines/TROLLEYBUS/5/history?time=12:36:00`) and the ranking (`/ranking`).
+(`/stops/204/lines/TROLLEYBUS/5/history?time=12:36:00`), the ranking (`/ranking`) and the
+heat map of a line (`/lines/TRAM/20/segments`).
 Without dates, the last 28 days are used; without a day type, the type of today. Delays
 come as whole seconds and times as "HH:MM:SS", and every value says whether there was
 enough data and how many arrivals it is based on. A wrong request gets a short code such
@@ -67,6 +72,19 @@ cancel each other out. Lines with fewer than 3 arrivals are listed last. Try it 
 `./mvnw test`, or over the web API. On 19 December trolleybus 6 was the most punctual (typically 1 minute
 14 seconds off) and bus 604 the least (4 minutes 40 seconds).
 
+### Where along the route a line loses time
+For a chosen line, day type and period, the program takes every stretch between two
+neighbouring stops of the route and computes how much delay the line typically adds there: the
+delay at a stop minus the delay at the stop before it, for the same trip on the same day, as a
+median by hour with at least 3 arrivals. The route of each direction is the one most trips
+follow; the published data has no directions, so the program finds them itself. On the page,
+each stretch is green (no time lost), yellow (up to 30 seconds), orange (up to a minute) or red
+(more), and grey where there is too little data; a slider chooses the hour, pointing at a stretch
+shows the number and how many arrivals it is based on, and a table under the map lists the same
+numbers. The streets come from OpenStreetMap; without internet the route is still drawn. Try it
+on the "Delay map" tab: with one weekday of data, bus 604 at 15:00 already has 22 of its 24
+stretches coloured.
+
 ### Recording data for the demo
 Started with `--latemeter.record.enabled=true`, the program records the arrivals as usual and
 also saves the positions of the vehicles of the nine lines, from the same download, together
@@ -89,7 +107,8 @@ The recording of several days (up to about 25 MB) still has to be chosen and put
 
 ### README
 The README explains what the program does, how to run it and the demo, the layers and the two
-design patterns, the web API, the three limitations, and credits ЦГМ (CC BY 4.0) and Chart.js (MIT).
+design patterns, the web API, the three limitations, and credits ЦГМ (CC BY 4.0), Chart.js (MIT),
+Leaflet (BSD-2-Clause) and OpenStreetMap.
 
 ### Recording the arrivals
 Every 15 seconds the program downloads where all vehicles are and notices when a vehicle
@@ -134,10 +153,11 @@ marked inactive instead of deleted, so the history is kept. Try it against the
 real database with `docker compose up -d`, then `./mvnw verify -Pit`.
 
 ### Automated tests
-`./mvnw test` runs 237 tests in a few seconds, without a database or internet
+`./mvnw test` runs 255 tests in a few seconds, without a database or internet
 access once the libraries are downloaded. They also check that the Bulgarian and the
-English texts of the page have the same entries and that every code the API can return
-has a translation. `./mvnw verify -Pit` also runs 19
+English texts of the page have the same entries, that every code the API can return
+has a translation, and that every file the page loads is part of the program, each library
+with its license. `./mvnw verify -Pit` also runs 20
 integration tests against PostgreSQL, in a separate schema, so collected data is
 not touched.
 
@@ -148,5 +168,4 @@ integration tests run only locally, to keep CI fast and simple.
 
 ## Not yet implemented
 - The demo recording inside the program: several recorded days, chosen when the recording ends (step 9)
-- A heat map: where along the route of a line time is lost (step 11)
 - Final review and preparation for the defence (step 12)

@@ -63,9 +63,18 @@ public final class AnalysisFixture {
 	}
 
 	public Trip trip(LineKey line, DayType dayType, Stop at, String scheduled) {
+		return trip(line, dayType, List.of(at), scheduled);
+	}
+
+	/** A trip along the given stops, as stop sequences 1, 2, 3, ... at the given scheduled times. */
+	public Trip trip(LineKey line, DayType dayType, List<Stop> along, String... scheduled) {
 		Route route = routes.upsert(new Route(null, line.type() + "-" + line.number(), line.number(), line.type()));
 		Trip trip = trips.upsert(new Trip(null, "T" + (created.size() + 1), route.id(), dayType, "Център", true));
-		stopTimes.upsertAll(List.of(new StopTime(trip.id(), 1, at.id(), ServiceTime.parse(scheduled))));
+		List<StopTime> times = new ArrayList<>();
+		for (int i = 0; i < along.size(); i++) {
+			times.add(new StopTime(trip.id(), i + 1, along.get(i).id(), ServiceTime.parse(scheduled[i])));
+		}
+		stopTimes.upsertAll(times);
 		created.add(trip);
 		return trip;
 	}
@@ -84,9 +93,13 @@ public final class AnalysisFixture {
 	 *              for 01:13 on the next calendar day
 	 */
 	public void arrived(Trip trip, LocalDate serviceDate, String clock) {
-		StopTime stopTime = stopTimes.find(trip.id(), 1).orElseThrow();
-		observations.save(new ArrivalObservation(null, trip.id(), 1, serviceDate, stopTime.scheduledArrival(),
-				ServiceTime.parse(clock).toInstant(serviceDate)));
+		arrived(trip, 1, serviceDate, clock);
+	}
+
+	public void arrived(Trip trip, int stopSequence, LocalDate serviceDate, String clock) {
+		StopTime stopTime = stopTimes.find(trip.id(), stopSequence).orElseThrow();
+		observations.save(new ArrivalObservation(null, trip.id(), stopSequence, serviceDate,
+				stopTime.scheduledArrival(), ServiceTime.parse(clock).toInstant(serviceDate)));
 	}
 
 	public static Duration min(double minutes) {

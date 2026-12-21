@@ -5,9 +5,12 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>LateMeter</title>
 	<link rel="icon" href="favicon.svg" type="image/svg+xml">
+	<link rel="stylesheet" href="vendor/leaflet.css">
 	<link rel="stylesheet" href="styles.css">
-	<!-- Everything is local: the page works without internet, except for the API. -->
+	<!-- Everything is local: the page works without internet. Only the map's street tiles come
+	     from OpenStreetMap; without them the route is still drawn. -->
 	<script src="vendor/chart.umd.min.js" defer></script>
+	<script src="vendor/leaflet.js" defer></script>
 	<script src="i18n.js" defer></script>
 	<script src="app.js" defer></script>
 </head>
@@ -45,6 +48,7 @@
 			<button type="button" role="tab" id="tab-line" aria-controls="panel-line" data-tab="line" data-i18n="tab.line"></button>
 			<button type="button" role="tab" id="tab-stop" aria-controls="panel-stop" data-tab="stop" data-i18n="tab.stop"></button>
 			<button type="button" role="tab" id="tab-ranking" aria-controls="panel-ranking" data-tab="ranking" data-i18n="tab.ranking"></button>
+			<button type="button" role="tab" id="tab-map" aria-controls="panel-map" data-tab="map" data-i18n="tab.map"></button>
 		</div>
 
 		<!-- Use case 2 -->
@@ -125,6 +129,52 @@
 				</div>
 			</article>
 		</section>
+
+		<!-- Heat map: where along the route the line loses time -->
+		<section class="panel" role="tabpanel" id="panel-map" aria-labelledby="tab-map" hidden>
+			<div class="controls">
+				<label>
+					<span data-i18n="line.label"></span>
+					<select id="map-line-select"></select>
+				</label>
+				<label class="grow">
+					<span data-i18n="map.direction"></span>
+					<select id="map-direction"></select>
+				</label>
+				<label>
+					<span data-i18n="stop.dayType"></span>
+					<select id="map-day-type">
+						<option value="WEEKDAY" data-i18n="dayType.WEEKDAY"></option>
+						<option value="WEEKEND" data-i18n="dayType.WEEKEND"></option>
+					</select>
+				</label>
+			</div>
+			<p class="message" id="map-message" role="status" hidden></p>
+			<article class="card" id="map-result" hidden>
+				<h2 data-i18n="map.title"></h2>
+				<p class="subtitle" data-i18n="map.subtitle"></p>
+				<div class="hour-control">
+					<label for="map-hour">
+						<span data-i18n="chart.scheduledHour"></span>
+					</label>
+					<input type="range" id="map-hour" min="0" max="23" step="1">
+					<output id="map-hour-value" for="map-hour"></output>
+				</div>
+				<p class="subtitle" id="map-summary"></p>
+				<ul class="heat-legend" data-i18n-aria-label="map.legend">
+					<li><span class="heat-swatch heat-gain"></span><span data-i18n="map.bin.gain"></span></li>
+					<li><span class="heat-swatch heat-low"></span><span data-i18n="map.bin.low"></span></li>
+					<li><span class="heat-swatch heat-medium"></span><span data-i18n="map.bin.medium"></span></li>
+					<li><span class="heat-swatch heat-high"></span><span data-i18n="map.bin.high"></span></li>
+					<li><span class="heat-swatch heat-none"></span><span data-i18n="map.bin.none"></span></li>
+				</ul>
+				<div class="map-box" id="map-canvas"></div>
+				<p class="hint" data-i18n="map.tilesHint"></p>
+				<div class="table-scroll">
+					<table id="map-table"></table>
+				</div>
+			</article>
+		</section>
 	</main>
 
 	<footer class="page-footer">
@@ -137,6 +187,12 @@
 			<p class="hint">
 				<span data-i18n="footer.charts"></span>
 				<a href="vendor/chart.js-LICENSE.txt" target="_blank">MIT</a>
+			</p>
+			<p class="hint">
+				<span data-i18n="footer.maps"></span>
+				<a href="vendor/leaflet-LICENSE.txt" target="_blank">BSD-2-Clause</a>
+				<span data-i18n="footer.tiles"></span>
+				<a href="https://www.openstreetmap.org/copyright" rel="noopener" target="_blank">© OpenStreetMap contributors</a>
 			</p>
 		</div>
 	</footer>

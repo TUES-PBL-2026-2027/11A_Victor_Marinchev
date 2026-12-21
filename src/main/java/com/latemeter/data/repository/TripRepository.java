@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import com.latemeter.model.DayType;
+import com.latemeter.model.LineKey;
 import com.latemeter.model.Trip;
 
 /** Trips are never deleted; they become inactive. */
@@ -28,4 +30,7 @@ public interface TripRepository {
 
 	/** Ordered by id; inactive trips too, unknown ids are left out. */
 	List<Trip> findByIds(Set<Integer> ids);
+
+	/** Only active trips of the line and day type, ordered by id. */
+	List<Trip> findActiveByLine(LineKey line, DayType dayType);
 }

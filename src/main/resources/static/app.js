@@ -5,11 +5,22 @@
 (() => {
 	const { t } = I18n;
 
-	const VIEWS = ["line", "stop", "ranking"];
+	const VIEWS = ["line", "stop", "ranking", "map"];
 	const HOURS = 24;
 	const SEARCH_DELAY_MS = 300;
 	// The colour follows the day type, not its position in the answer.
 	const DAY_TYPE_COLORS = { WEEKDAY: "--series-1", WEEKEND: "--series-2" };
+	// The added delay of a segment in whole seconds, as the API sends it. The width grows with
+	// the step, so the order can be read without colour too; the legend in index.html matches.
+	const HEAT_STEPS = [
+		{ upTo: 0, color: "--heat-gain", weight: 4 },
+		{ upTo: 30, color: "--heat-low", weight: 5 },
+		{ upTo: 60, color: "--heat-medium", weight: 6 },
+		{ upTo: Infinity, color: "--heat-high", weight: 7 },
+	];
+	const HEAT_NO_DATA = { color: "--heat-none", weight: 3, dashArray: "6 6" };
+	const SOFIA_CENTER = [42.6977, 23.3219];
+	const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
 	const state = {
 		tab: "line",
@@ -25,13 +36,22 @@
 		historyError: null,
 		// Until the passenger chooses, the API decides (the type of today) and the page shows its answer.
 		dayTypeChosen: false,
-		loaded: { line: false, stop: false, ranking: false },
+		segments: null,
+		mapDirection: 0,
+		mapHour: new Date().getHours(),
+		mapDayTypeChosen: false,
+		// The map moves to the route only when the route changes, not when the hour does.
+		mapFit: true,
+		loaded: { line: false, stop: false, ranking: false, map: false },
 		// view -> { text: () => string, isError }; a function, so that it follows the language.
 		messages: {},
 	};
 	const charts = {};
 	const controllers = {};
 	let searchTimer;
+	// Created the first time the map tab is shown: Leaflet needs a visible box to measure.
+	let leafletMap = null;
+	let routeLayer = null;
 
 	const $ = (id) => document.getElementById(id);
 
@@ -299,12 +319,13 @@
 	// ---- Use case 2: a line by hour ----------------------------------------------------
 
 	function renderLineOptions() {
-		const select = $("line-select");
-		const selected = select.value;
-		select.replaceChildren(...state.lines.map((line, index) =>
-			el("option", { text: lineName(line), attrs: { value: String(index) } })));
-		if (selected) {
-			select.value = selected;
+		for (const select of [$("line-select"), $("map-line-select")]) {
+			const selected = select.value;
+			select.replaceChildren(...state.lines.map((line, index) =>
+				el("option", { text: lineName(line), attrs: { value: String(index) } })));
+			if (selected) {
+				select.value = selected;
+			}
 		}
 	}
 
@@ -812,6 +833,144 @@
 			notEnough.map((entry) => [lineName(entry.line), { text: String(entry.observations), className: "number" }]));
 	}
 
+	// ---- Heat map: where along the route the line loses time ----------------------------
+
+	function loadSegments() {
+		const line = state.lines[Number($("map-line-select").value)];
+		if (!line) {
+			return;
+		}
+		const path = `/api/lines/${encodeURIComponent(line.type)}/${encodeURIComponent(line.number)}/segments`;
+		const params = { ...periodParams(), dayType: state.mapDayTypeChosen ? $("map-day-type").value : "" };
+		// The same line keeps its direction, found by the last stop: the most frequent route of
+		// a weekday may be the other direction on a weekend.
+		const previous = state.segments?.line.type === line.type && state.segments?.line.number === line.number
+			? state.segments.directions[state.mapDirection]?.stops.at(-1).id
+			: undefined;
+		load("map", path, params, (data) => {
+			state.segments = data;
+			if (data) {
+				showPeriod(data);
+				$("map-day-type").value = data.dayType;
+				state.mapDirection = Math.max(0, data.directions.findIndex((direction) => direction.stops.at(-1).id === previous));
+				if (data.directions.length === 0) {
+					showMessage("map", () => t("map.noTrips"));
+				}
+			}
+			state.mapFit = true;
+			renderMap();
+		});
+	}
+
+	const heatStep = (hour) => (hour.status === "OK"
+		? HEAT_STEPS.find((step) => hour.delaySeconds <= step.upTo)
+		: HEAT_NO_DATA);
+
+	const hourRange = (hour) => `${pad(hour)}:00–${pad(hour)}:59`;
+	const segmentName = (from, to) => `${from.name} → ${to.name}`;
+	const stopLabel = (stop) => (stop.code ? `${stop.name} (${stop.code})` : stop.name);
+
+	function ensureMap() {
+		if (leafletMap) {
+			// The box may have changed size while the tab was hidden.
+			leafletMap.invalidateSize();
+			return;
+		}
+		leafletMap = L.map($("map-canvas"), { scrollWheelZoom: false }).setView(SOFIA_CENTER, 12);
+		// Without internet the tiles fail quietly and the route is drawn on the plain background.
+		L.tileLayer(OSM_TILES, {
+			maxZoom: 19,
+			attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+		}).addTo(leafletMap);
+		routeLayer = L.layerGroup().addTo(leafletMap);
+	}
+
+	function renderDirectionOptions(directions) {
+		const select = $("map-direction");
+		select.replaceChildren(...directions.map((direction, index) => {
+			const first = direction.stops[0];
+			const last = direction.stops[direction.stops.length - 1];
+			return el("option", {
+				text: t("map.directionOption", { from: first.name, to: last.name, trips: direction.trips }),
+				attrs: { value: String(index) },
+			});
+		}));
+		select.disabled = directions.length < 2;
+		select.value = String(state.mapDirection);
+	}
+
+	function renderMap() {
+		const data = state.segments;
+		const direction = data?.directions[state.mapDirection];
+		renderDirectionOptions(data?.directions ?? []);
+		$("map-result").hidden = !direction;
+		$("map-hour").value = String(state.mapHour);
+		$("map-hour-value").textContent = hourRange(state.mapHour);
+		// Drawn when its tab is shown: a hidden box has no size.
+		if (!direction || $("panel-map").hidden) {
+			return;
+		}
+		ensureMap();
+		routeLayer.clearLayers();
+
+		const hour = state.mapHour;
+		const pieces = direction.segments.map((segment, index) => ({
+			from: direction.stops[index],
+			to: direction.stops[index + 1],
+			estimate: segment.hours[hour],
+		}));
+		const latLngs = (piece) => [[piece.from.latitude, piece.from.longitude], [piece.to.latitude, piece.to.longitude]];
+		// Three passes, so that no casing covers the colour of a neighbouring segment. The dashed
+		// grey has no casing: its gaps must show the map.
+		pieces.filter((piece) => piece.estimate.status === "OK").forEach((piece) => L.polyline(latLngs(piece), {
+			color: cssVar("--heat-casing"), weight: heatStep(piece.estimate).weight + 3, lineCap: "round", interactive: false,
+		}).addTo(routeLayer));
+		pieces.forEach((piece) => {
+			const step = heatStep(piece.estimate);
+			L.polyline(latLngs(piece), {
+				color: cssVar(step.color), weight: step.weight, opacity: 1, dashArray: step.dashArray, lineCap: "round",
+				interactive: false,
+			}).addTo(routeLayer);
+		});
+		// A wide invisible line is easier to point at, or to tap, than the coloured one.
+		pieces.forEach((piece) => L.polyline(latLngs(piece), { weight: 20, opacity: 0 })
+			.bindTooltip(() => el("div", {},
+				el("div", { className: "map-tooltip-title", text: segmentName(piece.from, piece.to) }),
+				el("div", { text: `${hourRange(hour)}: ${estimateText(piece.estimate, formatDelay)}` })), { sticky: true })
+			.addTo(routeLayer));
+		direction.stops.forEach((stop) => L.circleMarker([stop.latitude, stop.longitude], {
+			radius: 4, color: cssVar("--heat-casing"), weight: 2, fillColor: "#ffffff", fillOpacity: 1,
+		}).bindTooltip(() => el("span", { text: stopLabel(stop) })).addTo(routeLayer));
+		if (state.mapFit) {
+			leafletMap.fitBounds(L.latLngBounds(direction.stops.map((stop) => [stop.latitude, stop.longitude])),
+				{ padding: [24, 24] });
+			state.mapFit = false;
+		}
+
+		const estimated = pieces.filter((piece) => piece.estimate.status === "OK").length;
+		$("map-summary").textContent = [
+			t(`dayType.${data.dayType}`),
+			t("map.summary", { estimated, segments: pieces.length }),
+		].join(" · ");
+		fillTable($("map-table"),
+			[{ text: t("column.rank"), className: "number" }, t("column.segment"), t("column.added"),
+				{ text: t("column.observations"), className: "number" }],
+			pieces.map((piece, index) => {
+				const ok = piece.estimate.status === "OK";
+				const swatch = el("span", { className: `heat-swatch ${heatClass(piece.estimate)}` });
+				return [
+					{ text: String(index + 1), className: "number" },
+					segmentName(piece.from, piece.to),
+					el("span", { className: ok ? "swatched" : "swatched muted" }, swatch,
+						el("span", { text: ok ? formatDelay(piece.estimate.delaySeconds) : t(`status.${piece.estimate.status}`) })),
+					{ text: String(piece.estimate.observations), className: "number" },
+				];
+			}));
+	}
+
+	/** The legend's class for the same step: "--heat-low" -> "heat-low". */
+	const heatClass = (hour) => heatStep(hour).color.slice(2);
+
 	// ---- Tabs and language ---------------------------------------------------------------
 
 	function loadView(view) {
@@ -821,8 +980,11 @@
 		else if (view === "stop") {
 			loadTimetable();
 		}
-		else {
+		else if (view === "ranking") {
 			loadRanking();
+		}
+		else {
+			loadSegments();
 		}
 	}
 
@@ -834,8 +996,11 @@
 			renderTimetable();
 			renderStopResults();
 		}
-		else {
+		else if (view === "ranking") {
 			renderRanking();
+		}
+		else {
+			renderMap();
 		}
 	}
 
@@ -913,6 +1078,21 @@
 		});
 		document.querySelectorAll("input[name=stop-mode]").forEach((radio) =>
 			radio.addEventListener("change", loadTimetable));
+		$("map-line-select").addEventListener("change", loadSegments);
+		$("map-direction").addEventListener("change", () => {
+			state.mapDirection = Number($("map-direction").value);
+			state.mapFit = true;
+			renderMap();
+		});
+		$("map-day-type").addEventListener("change", () => {
+			state.mapDayTypeChosen = true;
+			loadSegments();
+		});
+		// The answer has all 24 hours: the slider needs no new request.
+		$("map-hour").addEventListener("input", () => {
+			state.mapHour = Number($("map-hour").value);
+			renderMap();
+		});
 		// The colours of the charts come from CSS, which changes with the system theme.
 		matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => renderView(state.tab));
 

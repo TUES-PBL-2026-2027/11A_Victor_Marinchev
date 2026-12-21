@@ -15,6 +15,14 @@
 	--error-surface: #fdecea;
 	--series-1: #257de0;
 	--series-2: #f47230;
+	/* The heat map: the four steps of a validated status palette, the same in both themes,
+	   and a neutral grey (also dashed) for too little data. */
+	--heat-gain: #0aac23;
+	--heat-low: #fbb315;
+	--heat-medium: #f18a59;
+	--heat-high: #dc3c3d;
+	--heat-none: #8c8c8c;
+	--heat-casing: rgba(11, 11, 11, 0.45);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -157,6 +165,12 @@ legend {
 
 .grow {
 	flex: 1 1 260px;
+	/* A long option (a direction "A → B") must not widen the page on a phone. */
+	min-width: 0;
+}
+
+.grow select {
+	width: 100%;
 }
 
 input[type="date"],
@@ -483,6 +497,84 @@ th {
 	font-variant-numeric: tabular-nums;
 }
 
+/* ---- Heat map ---- */
+
+.hour-control {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	margin-top: 12px;
+}
+
+.hour-control label > span {
+	margin: 0;
+}
+
+.hour-control input[type="range"] {
+	flex: 1 1 200px;
+	accent-color: var(--accent);
+	min-height: 32px;
+}
+
+.hour-control output {
+	min-width: 7.5em;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.heat-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 16px;
+	list-style: none;
+	margin: 12px 0 0;
+	padding: 0;
+	font-size: 0.85rem;
+	color: var(--text-secondary);
+}
+
+.heat-legend li {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+/* A short piece of the route line: the same colour, width and dash as on the map. */
+.heat-swatch {
+	flex-shrink: 0;
+	width: 24px;
+	border-top: 5px solid;
+	border-radius: 3px;
+}
+
+.heat-gain { border-color: var(--heat-gain); border-top-width: 4px; }
+.heat-low { border-color: var(--heat-low); border-top-width: 5px; }
+.heat-medium { border-color: var(--heat-medium); border-top-width: 6px; }
+.heat-high { border-color: var(--heat-high); border-top-width: 7px; }
+.heat-none { border-color: var(--heat-none); border-top-width: 3px; border-top-style: dashed; }
+
+.map-box {
+	height: 460px;
+	margin-top: 12px;
+	border-radius: 8px;
+	border: 1px solid var(--border);
+	/* Seen without internet, where the street tiles do not load. */
+	background: var(--page);
+}
+
+.swatched {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.map-tooltip-title {
+	font-weight: 600;
+}
+
 .page-footer {
 	border-top: 1px solid var(--border);
 	background: var(--surface);
@@ -509,12 +601,20 @@ th {
 		height: 280px;
 	}
 
-	/* All three tabs stay visible; long names wrap. */
+	.map-box {
+		height: 360px;
+	}
+
+	/* All four tabs stay visible; long names wrap. */
+	.tabs {
+		gap: 0;
+	}
+
 	.tabs button {
 		flex: 1 1 0;
 		white-space: normal;
-		padding: 8px 6px;
-		font-size: 0.9rem;
+		padding: 8px 4px;
+		font-size: 0.85rem;
 	}
 
 	.card {

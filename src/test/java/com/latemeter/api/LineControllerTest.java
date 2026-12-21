@@ -19,11 +19,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.latemeter.model.DayType;
+import com.latemeter.model.Stop;
 import com.latemeter.model.Trip;
 import com.latemeter.model.VehicleType;
 import com.latemeter.service.AnalysisFixture;
 import com.latemeter.service.DelayStatisticsService;
 import com.latemeter.service.EstimateStatus;
+import com.latemeter.service.SegmentDelayService;
 import com.latemeter.service.TrackedLines;
 import com.latemeter.service.estimation.MedianDelayEstimator;
 
@@ -49,7 +51,9 @@ class LineControllerTest {
 
 	private LineController controller(Clock clock) {
 		return new LineController(tracked,
-				new DelayStatisticsService(f.observations, f.trips, new MedianDelayEstimator()), clock);
+				new DelayStatisticsService(f.observations, f.trips, new MedianDelayEstimator()),
+				new SegmentDelayService(f.trips, f.stopTimes, f.stops, f.observations, new MedianDelayEstimator()),
+				clock);
 	}
 
 	@Test
@@ -105,6 +109,60 @@ class LineControllerTest {
 		assertError(ErrorCode.UNKNOWN_LINE, null, () -> controller.statistics("TRAM", "6", null, null));
 		assertError(ErrorCode.UNKNOWN_LINE, null, () -> controller.statistics("BUS", "5", null, null));
 		assertError(ErrorCode.UNKNOWN_LINE, null, () -> controller.statistics("BOAT", "5", null, null));
+	}
+
+	@Test
+	void segmentsHaveTheRouteWithCoordinatesAndAllHoursOfTheChosenDayType() {
+		Stop a = f.stop("A");
+		Stop b = f.stop("B");
+		Trip trip = f.trip(TRAM_5, DayType.WEEKDAY, List.of(a, b), "08:00:00", "08:05:00");
+		f.arrived(trip, 1, MON, "08:00:00");
+		f.arrived(trip, 2, MON, "08:06:00"); // +1:00
+		f.arrived(trip, 1, TUE, "08:00:00");
+		f.arrived(trip, 2, TUE, "08:06:00"); // +1:00
+		f.arrived(trip, 1, WED, "08:00:00");
+		f.arrived(trip, 2, WED, "08:06:30"); // +1:30
+
+		LineSegmentsDto dto = controllerOn(SUN).segments("tram", "5", "weekday", "2026-12-14", "2026-12-20");
+
+		assertEquals(new LineDto("5", VehicleType.TRAM), dto.line());
+		assertEquals(DayType.WEEKDAY, dto.dayType());
+		assertEquals(MON, dto.from());
+		assertEquals(SUN, dto.to());
+		assertEquals(1, dto.directions().size());
+		LineSegmentsDto.Direction direction = dto.directions().getFirst();
+		assertEquals(1, direction.trips());
+		assertEquals(List.of(new LineSegmentsDto.MapStop(a.id(), null, "A", 42.7, 23.3),
+				new LineSegmentsDto.MapStop(b.id(), null, "B", 42.7, 23.3)), direction.stops());
+		LineSegmentsDto.Segment segment = direction.segments().getFirst();
+		assertEquals(List.of(a.id(), b.id()), List.of(segment.fromStopId(), segment.toStopId()));
+		assertEquals(24, segment.hours().size());
+		// 60, 60, 90 -> median 60 s.
+		assertEquals(new HourlyDelayDto(8, EstimateStatus.OK, 3, 60L), segment.hours().get(8));
+		assertEquals(new HourlyDelayDto(9, EstimateStatus.NOT_ENOUGH_DATA, 0, null), segment.hours().get(9));
+	}
+
+	@Test
+	void segmentsUseTheDayTypeOfTodayAndTheLast28DaysByDefault() {
+		LineSegmentsDto dto = controllerOn(SUN).segments("TRAM", "5", null, null, " ");
+
+		assertEquals(DayType.WEEKEND, dto.dayType());
+		assertEquals(LocalDate.of(2026, 11, 23), dto.from());
+		assertEquals(SUN, dto.to());
+		// Tram 5 has only weekday trips.
+		assertEquals(List.of(), dto.directions());
+	}
+
+	@Test
+	void wrongSegmentsRequestIsRejected() {
+		LineController controller = controllerOn(SUN);
+
+		assertError(ErrorCode.UNKNOWN_LINE, null, () -> controller.segments("TRAM", "6", null, null, null));
+		assertError(ErrorCode.INVALID_PARAMETER, "dayType",
+				() -> controller.segments("TRAM", "5", "holiday", null, null));
+		assertError(ErrorCode.INVALID_PARAMETER, "to", () -> controller.segments("TRAM", "5", null, null, "2026-13-01"));
+		assertError(ErrorCode.INVALID_PERIOD, null,
+				() -> controller.segments("TRAM", "5", null, "2026-12-21", "2026-12-20"));
 	}
 
 	@Test

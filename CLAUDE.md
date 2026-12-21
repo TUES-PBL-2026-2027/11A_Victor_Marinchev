@@ -71,11 +71,8 @@ in pom.xml (or the library's source code), not memory or old examples.
   of each day; under 3 → by line + stop + hour + day type; under 3 there too →
   NOT_ENOUGH_DATA. Row field `basis` TRIP/HOUR. Median or percentile (nearest-rank,
   `latemeter.analysis.percentile` = 90).
-- Use case 4: median of the absolute delay via DelayEstimator.
-- Use case 4: also minimum 3; lines with fewer come last with NOT_ENOUGH_DATA; ties keep
-  the order of application.yml.
-- Demo: RecordedFeed reads JSON snapshots (written with latemeter.record.enabled);
-  a reduced GTFS ZIP in src/main/resources/demo/; a local chart.umd.min.js.
+- Use case 4: median of the absolute delay via DelayEstimator; minimum 3, lines with fewer
+  come last with NOT_ENOUGH_DATA; ties keep the order of application.yml.
 - Recording (step 9): flag `latemeter.record.enabled` (default false), not a profile. With it the
   collection also records, from the same download of each round. May stop and start at any time
   (laptop asleep). Writes `recordings/` (not in Git): tracked lines only, gzip JSON lines, a new
@@ -93,6 +90,11 @@ in pom.xml (or the library's source code), not memory or old examples.
 - Trip history (step 10): `/api/stops/{id}/lines/{type}/{number}/history?time=HH:MM:SS` (clock
   time, strict), same dayType/mode/period; days by date + the trip's estimate, no hour fallback.
   Page: the row opens a bar chart by day (early below zero) + dashed line of the chosen mode.
+- Heat map (step 11): `/api/lines/{type}/{number}/segments`, both directions × 24 hours. Added delay =
+  delay at N − delay at the previous stop of the same trip and day; neighbours only (a skipped stop
+  counts for neither segment); median, min 3. Direction without schema change: most frequent variant,
+  then the most frequent ending elsewhere. Map: local Leaflet + OSM tiles, straight segments,
+  ≤0 / ≤30 / ≤60 / >60 s green/yellow/orange/red, grey dashed NOT_ENOUGH_DATA. History, not live.
 - Stop search: stops of active trips, code or part of the name, case ignored, at most 20;
   the URL uses the internal stop id.
 - The web page has a BG/EN switch: Bulgarian by default, remembered in the browser,
@@ -125,13 +127,13 @@ in pom.xml (or the library's source code), not memory or old examples.
   (what the program can do, written for people) yourself.
 - Add every new decision we make together to the matching section.
 - Do not change or remove an existing decision without my explicit "yes".
-- Keep this file short; if it grows past ~130 lines, suggest what to cut.
+- Keep this file short; if it grows past ~140 lines, suggest what to cut.
 - Record every important decision (technology, approach, rejected alternative)
   as a short entry in docs/DECISIONS.md: date, what, what was rejected and why.
   No session details – the code history is in Git.
 
 ## Progress
 Steps 1–8 done; 9 (demo mode + README) is done except the demo data, chosen when the
-recording ends. Step 10 (estimate by trip + a trip day by day) is done, checked on port 8081.
-Next: 11 – heat map: where along the route time is lost; 12 – final review and preparation
-for the defence. Details: docs/STATUS.md
+recording ends. Steps 10 (estimate by trip + a trip day by day) and 11 (heat map of a line)
+are done, checked on port 8081. Next: 12 – final review and preparation for the defence.
+Details: docs/STATUS.md

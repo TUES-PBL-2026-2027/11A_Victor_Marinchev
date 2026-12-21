@@ -1,0 +1,200 @@
+package com.latemeter.service;
+
+import java.time.Duration;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+
+import com.latemeter.data.repository.ArrivalObservationRepository;
+import com.latemeter.data.repository.StopRepository;
+import com.latemeter.data.repository.StopTimeRepository;
+import com.latemeter.data.repository.TripRepository;
+import com.latemeter.model.ArrivalObservation;
+import com.latemeter.model.DateRange;
+import com.latemeter.model.DayType;
+import com.latemeter.model.LineKey;
+import com.latemeter.model.Stop;
+import com.latemeter.model.StopTime;
+import com.latemeter.model.Trip;
+import com.latemeter.service.estimation.DelayEstimator;
+
+/**
+ * The heat map of a line: how much delay it adds between each two neighbouring stops of its
+ * route, by scheduled hour. The added delay is the delay at a stop minus the delay at the
+ * previous stop of the same trip on the same day.
+ */
+public class SegmentDelayService {
+
+	/** As in the other use cases: a median of one or two values is misleading. */
+	static final int MINIMUM_OBSERVATIONS = 3;
+
+	private static final int HOURS = 24;
+
+	private final TripRepository trips;
+	private final StopTimeRepository stopTimes;
+	private final StopRepository stops;
+	private final ArrivalObservationRepository observations;
+	private final DelayEstimator estimator;
+
+	/** @param estimator the median, as for the line statistics */
+	public SegmentDelayService(TripRepository trips, StopTimeRepository stopTimes, StopRepository stops,
+			ArrivalObservationRepository observations, DelayEstimator estimator) {
+		this.trips = trips;
+		this.stopTimes = stopTimes;
+		this.stops = stops;
+		this.observations = observations;
+		this.estimator = estimator;
+	}
+
+	/**
+	 * The route comes from the active trips of the day type. The delays come from every trip
+	 * of the line in the period, inactive and shorter ones included, that passed the two stops
+	 * one after the other.
+	 */
+	public LineSegments segments(LineKey line, DayType dayType, DateRange period) {
+		List<Variant> variants = directions(line, dayType);
+		if (variants.isEmpty()) {
+			return new LineSegments(line, List.of());
+		}
+		Map<Integer, Stop> stopsById = stops
+				.findByIds(variants.stream().flatMap(v -> v.stopIds().stream()).collect(Collectors.toSet())).stream()
+				.collect(Collectors.toMap(Stop::id, Function.identity()));
+		Map<SegmentKey, Map<Integer, List<Duration>>> added = addedDelays(line, dayType, period);
+		List<RouteDirection> directions = variants.stream()
+				.map(variant -> direction(variant, stopsById, added))
+				.toList();
+		return new LineSegments(line, directions);
+	}
+
+	/** The stops of a route variant in order, and how many active trips run it. */
+	private record Variant(List<Integer> stopIds, int trips) {
+
+		int lastStop() {
+			return stopIds.getLast();
+		}
+	}
+
+	/** A stop is known by its id, not by the trip: a new timetable gives the trips new ids. */
+	private record SegmentKey(int fromStopId, int toStopId) {
+	}
+
+	private record TripStop(int tripId, int stopSequence) {
+	}
+
+	private record Seen(int tripId, int stopSequence, LocalDate serviceDate) {
+	}
+
+	/**
+	 * The most frequent variant, then the most frequent one that ends at another stop. ЦГМ
+	 * gives no direction, but the two directions of a line end at different terminals, while
+	 * its shorter trips usually end where one of them does.
+	 */
+	private List<Variant> directions(LineKey line, DayType dayType) {
+		List<Trip> active = trips.findActiveByLine(line, dayType);
+		if (active.isEmpty()) {
+			return List.of();
+		}
+		Map<Integer, List<Integer>> stopIdsByTrip = new LinkedHashMap<>();
+		for (StopTime st : stopTimes.findByTrips(active.stream().map(Trip::id).collect(Collectors.toSet()))) {
+			stopIdsByTrip.computeIfAbsent(st.tripId(), id -> new ArrayList<>()).add(st.stopId());
+		}
+		// Trips come in id order, and a stable sort keeps it on a tie: the result never changes by chance.
+		Map<List<Integer>, Integer> counts = new LinkedHashMap<>();
+		stopIdsByTrip.values().stream()
+				.filter(stopIds -> stopIds.size() >= 2)
+				.forEach(stopIds -> counts.merge(List.copyOf(stopIds), 1, Integer::sum));
+		List<Variant> byFrequency = counts.entrySet().stream()
+				.map(e -> new Variant(e.getKey(), e.getValue()))
+				.sorted(Comparator.comparingInt(Variant::trips).reversed())
+				.toList();
+		if (byFrequency.isEmpty()) {
+			return List.of();
+		}
+		Variant first = byFrequency.getFirst();
+		Optional<Variant> second = byFrequency.stream().filter(v -> v.lastStop() != first.lastStop()).findFirst();
+		return second.map(v -> List.of(first, v)).orElseGet(() -> List.of(first));
+	}
+
+	/**
+	 * Only neighbouring stops of a trip count. If the previous stop was not seen, the time since
+	 * the last seen stop is left out: it cannot be given to one segment.
+	 *
+	 * @return the added delays by segment and by scheduled hour of arrival at its end
+	 */
+	private Map<SegmentKey, Map<Integer, List<Duration>>> addedDelays(LineKey line, DayType dayType,
+			DateRange period) {
+		List<ArrivalObservation> found = observations.findByLine(line, period.from(), period.to());
+		if (found.isEmpty()) {
+			return Map.of();
+		}
+		// The day type of the trip, not of the date, as in the other use cases.
+		Set<Integer> tripsOfDayType = trips
+				.findByIds(found.stream().map(ArrivalObservation::tripId).collect(Collectors.toSet())).stream()
+				.filter(t -> t.dayType() == dayType)
+				.map(Trip::id)
+				.collect(Collectors.toSet());
+		if (tripsOfDayType.isEmpty()) {
+			return Map.of();
+		}
+		Map<TripStop, StopTime> stopTimeAt = new HashMap<>();
+		Map<TripStop, StopTime> previousOf = new HashMap<>();
+		StopTime previous = null;
+		for (StopTime st : stopTimes.findByTrips(tripsOfDayType)) {
+			TripStop key = new TripStop(st.tripId(), st.stopSequence());
+			stopTimeAt.put(key, st);
+			// Ordered by trip and sequence: the previous row is the previous stop, whatever its number.
+			if (previous != null && previous.tripId() == st.tripId()) {
+				previousOf.put(key, previous);
+			}
+			previous = st;
+		}
+		Map<Seen, ArrivalObservation> seen = found.stream()
+				.filter(o -> tripsOfDayType.contains(o.tripId()))
+				.collect(Collectors.toMap(o -> new Seen(o.tripId(), o.stopSequence(), o.serviceDate()),
+						Function.identity()));
+
+		Map<SegmentKey, Map<Integer, List<Duration>>> result = new HashMap<>();
+		for (ArrivalObservation arrival : seen.values()) {
+			TripStop at = new TripStop(arrival.tripId(), arrival.stopSequence());
+			StopTime before = previousOf.get(at);
+			if (before == null) {
+				continue;
+			}
+			ArrivalObservation atBefore = seen.get(new Seen(arrival.tripId(), before.stopSequence(), arrival.serviceDate()));
+			if (atBefore == null) {
+				continue;
+			}
+			SegmentKey segment = new SegmentKey(before.stopId(), stopTimeAt.get(at).stopId());
+			result.computeIfAbsent(segment, key -> new HashMap<>())
+					.computeIfAbsent(arrival.scheduledArrival().clockHour(), hour -> new ArrayList<>())
+					.add(arrival.delay().minus(atBefore.delay()));
+		}
+		return result;
+	}
+
+	private RouteDirection direction(Variant variant, Map<Integer, Stop> stopsById,
+			Map<SegmentKey, Map<Integer, List<Duration>>> added) {
+		List<Integer> ids = variant.stopIds();
+		List<SegmentDelay> segments = IntStream.range(1, ids.size())
+				.mapToObj(i -> {
+					Map<Integer, List<Duration>> byHour = added
+							.getOrDefault(new SegmentKey(ids.get(i - 1), ids.get(i)), Map.of());
+					List<HourlyDelay> hours = IntStream.range(0, HOURS)
+							.mapToObj(hour -> new HourlyDelay(hour,
+									DelayEstimate.of(byHour.getOrDefault(hour, List.of()), MINIMUM_OBSERVATIONS, estimator)))
+							.toList();
+					return new SegmentDelay(stopsById.get(ids.get(i - 1)), stopsById.get(ids.get(i)), hours);
+				})
+				.toList();
+		return new RouteDirection(variant.trips(), ids.stream().map(stopsById::get).toList(), segments);
+	}
+}

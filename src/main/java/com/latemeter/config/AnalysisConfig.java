@@ -12,6 +12,7 @@ import com.latemeter.data.repository.TripRepository;
 import com.latemeter.service.DelayStatisticsService;
 import com.latemeter.service.LineRankingService;
 import com.latemeter.service.RealisticScheduleService;
+import com.latemeter.service.SegmentDelayService;
 import com.latemeter.service.StopService;
 import com.latemeter.service.TrackedLines;
 import com.latemeter.service.estimation.DelayEstimator;
@@ -46,6 +47,12 @@ public class AnalysisConfig {
 	RealisticScheduleService realisticScheduleService(StopTimeRepository stopTimes,
 			ArrivalObservationRepository observations, TripRepository trips, RouteRepository routes) {
 		return new RealisticScheduleService(stopTimes, observations, trips, routes);
+	}
+
+	@Bean
+	SegmentDelayService segmentDelayService(TripRepository trips, StopTimeRepository stopTimes, StopRepository stops,
+			ArrivalObservationRepository observations, @Qualifier("medianEstimator") DelayEstimator median) {
+		return new SegmentDelayService(trips, stopTimes, stops, observations, median);
 	}
 
 	@Bean

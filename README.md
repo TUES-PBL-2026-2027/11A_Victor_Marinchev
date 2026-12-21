@@ -10,10 +10,13 @@ official timetable (GTFS). From the collected arrivals it gives:
   expect, as the typical case (median) or a cautious one (90th percentile). The estimate comes
   from the same trip on several days, or from its hour when the trip has fewer than 3 days; a
   chart shows the delay of one trip day by day;
-- **a ranking of the lines** from the most to the least punctual.
+- **a ranking of the lines** from the most to the least punctual;
+- **a heat map of a line**: on a map of its route, how much delay it adds between each two
+  neighbouring stops, by hour, so that it shows where along the route time is lost.
 
-A web page in Bulgarian and English shows them as charts and tables; a REST API gives them as
-JSON. A demo mode replays recorded days, so everything works without internet.
+A web page in Bulgarian and English shows them as charts, a map and tables; a REST API gives
+them as JSON. A demo mode replays recorded days, so everything works without internet (the map
+then shows the route without the streets).
 
 ## Running it
 
@@ -97,6 +100,7 @@ The reasons behind these and other decisions are in [docs/DECISIONS.md](docs/DEC
 | `GET /api/stops/{id}/timetable` | realistic timetable; `dayType=WEEKDAY\|WEEKEND`, `mode=median\|percentile`; `basis` of each row: `TRIP` or `HOUR` |
 | `GET /api/stops/{id}/lines/{type}/{number}/history?time=08:30:00` | one trip at the stop day by day, with its estimate; same `dayType` and `mode` |
 | `GET /api/ranking` | lines from the most to the least punctual |
+| `GET /api/lines/{type}/{number}/segments` | heat map: one or two directions, each with its stops (with coordinates) and, for every pair of neighbouring stops, the median added delay for each hour 0–23; `dayType` as above |
 
 Every request also takes `from` and `to` (e.g. `2026-12-21`); without them the last 28 days
 are used, and without `dayType` the type of today. Delays are whole seconds, times are
@@ -131,3 +135,7 @@ checks that they behave like the JDBC ones. Integration tests use a separate sch
   `src/main/resources/demo/` is a reduced extract of this data.
 - Charts: [Chart.js](https://www.chartjs.org) 4.6.3, MIT license, included in
   `src/main/resources/static/vendor/` with its license file.
+- Map: [Leaflet](https://leafletjs.com) 1.9.4, BSD-2-Clause license, included in
+  `src/main/resources/static/vendor/` with its license file.
+- Map tiles (the streets): © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
+  loaded from the OpenStreetMap tile server while the page is online.

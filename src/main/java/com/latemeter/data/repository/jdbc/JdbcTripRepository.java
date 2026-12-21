@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 
 import com.latemeter.data.repository.TripRepository;
 import com.latemeter.model.DayType;
+import com.latemeter.model.LineKey;
 import com.latemeter.model.Trip;
 
 @Repository
@@ -77,6 +78,23 @@ public class JdbcTripRepository implements TripRepository {
 				ORDER BY id
 				""")
 				.param(ids.toArray(Integer[]::new))
+				.query(JdbcTripRepository::mapTrip)
+				.list();
+	}
+
+	@Override
+	public List<Trip> findActiveByLine(LineKey line, DayType dayType) {
+		return jdbc.sql("""
+				SELECT t.id, t.gtfs_trip_id, t.route_id, t.day_type, t.headsign, t.active
+				FROM trips t
+				JOIN routes r ON r.id = t.route_id
+				WHERE r.short_name = :number AND r.vehicle_type = :vehicleType
+				  AND t.active AND t.day_type = :dayType
+				ORDER BY t.id
+				""")
+				.param("number", line.number())
+				.param("vehicleType", line.type().name())
+				.param("dayType", dayType.name())
 				.query(JdbcTripRepository::mapTrip)
 				.list();
 	}

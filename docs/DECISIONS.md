@@ -437,3 +437,57 @@ demo data):
 | History of trolleybus 5 at 12:36 | 3 days, median +6:18, the same as the row |
 | Errors | 404 UNKNOWN_LINE, UNKNOWN_STOP; 400 INVALID_PARAMETER `time`, INVALID_PERIOD |
 | Page (headless Edge) | the trip opens under its row, BG and EN, percentile reloads it, 375 px without page scroll |
+
+## 2026-12-21 – Step 11: heat map of a line
+- **The heat map is an addition to the project proposal.** It shows history, not live positions:
+  the proposal leaves "a live map" out of scope, and this map does not show where the vehicles
+  are now. It uses the same arrivals as the other use cases.
+- **Metric: the added delay of a segment = the delay at stop N minus the delay at the previous
+  stop of the same trip on the same day.** Median by segment, scheduled hour of arrival at stop N
+  and day type, at least 3, otherwise NOT_ENOUGH_DATA. Rejected: the delay at each stop. Reason:
+  it carries everything lost before that stop, so it cannot show where the time was lost.
+- **Only neighbouring stops count; a trip that skipped a stop does not count for the two
+  segments next to it.** Rejected: giving the time since the last seen stop to every segment in
+  between. Reason: it cannot be split between them. In the data of 19–21 December 99.1% of the
+  pairs are neighbours (26,757 of 27,017).
+- **A segment is the pair of stop ids, so every trip of the line that passes the two stops counts:**
+  shorter trips and trips no longer in the timetable too. Rejected: the trip_id or the route variant.
+  Reason: a new timetable gives the trips new ids (step 4), as in step 10.
+- **No direction_id: the direction comes from the route variants (the ordered stops of a trip).**
+  The first direction is the most frequent variant of the active trips of the line and day type,
+  the second the most frequent one that ends at another stop; a loop line has one. A tie goes to
+  the variant of the trip with the lowest id, so the result never changes by chance. Rejected: a
+  V2 migration with trips.direction_id. Reason: it changes the schema for something the data
+  already shows; on all nine lines and both day types the rule finds the two full directions.
+  The page keeps the chosen direction by its last stop, because the most frequent one can differ
+  between weekdays and weekends (tram 11, trolleybus 7).
+- **`GET /api/lines/{type}/{number}/segments` returns both directions with all 24 hours.** Same
+  dayType and period as the other requests. Reason: the hour slider and the direction switch then
+  need no new request (about 100 KB, 0.2 s for tram 20).
+- **The map is drawn with straight lines between the stops' coordinates.** Rejected: shapes.txt.
+  Reason: it is not imported (the reduced demo timetable leaves it out); straight segments are
+  enough to see where time is lost.
+- **Leaflet 1.9.4 (the latest stable, BSD-2-Clause) is a local copy in `static/vendor`, with its
+  license, as Chart.js.** Taken unchanged from the npm package, whose sha512 was checked against the
+  registry. Rejected: Leaflet 2.0, still a beta. Only its images for markers and the layer switcher
+  are left out; the page uses neither.
+- **The streets are OpenStreetMap tiles with "© OpenStreetMap contributors", the only thing the
+  page loads from the internet.** Without internet the tiles fail quietly and the segments and
+  stops are still drawn (checked with the tile server blocked).
+- **Four colour steps with fixed limits, not a smooth scale:** ≤ 0 s green, 1–30 s yellow, 31–60 s
+  orange, > 60 s red; grey and dashed for NOT_ENOUGH_DATA. The four colours are the status palette
+  of the dataviz guide, the same in both themes. The line also gets wider with each step, so the
+  order does not depend on colour alone. Reason: the limits are above the ~15 s precision of an
+  arrival and split the medians of 19–21 December at about 50%, 75% and 95%.
+
+Check on port 8081 in a temporary schema (dropped afterwards), demo mode with the recording of
+21 December, next to the running collector:
+
+| Question | Result |
+|---|---|
+| Directions, all nine lines | two full directions for both day types, ending at different terminals |
+| Tram 20, weekday | 2 × 28 segments; 130 and 116 of 672 hour cells with an estimate after one day |
+| Bus 604 at 15:00 | 22 of 24 segments coloured; the first one grey, as the first stop is never measured |
+| Errors | 404 UNKNOWN_LINE; 400 INVALID_PARAMETER `dayType`, `to`; INVALID_PERIOD |
+| Page (headless Edge) | tooltip = table row; tram 11 keeps its direction on the weekend; BG and EN; no script errors |
+| Without tiles; 375 px | route and stops drawn; no page scroll, four tabs visible, the segment table scrolls in its box |
