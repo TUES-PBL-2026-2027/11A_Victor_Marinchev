@@ -10,7 +10,7 @@ import com.latemeter.model.LineKey;
 /** The latemeter section of application.yml. */
 @ConfigurationProperties("latemeter")
 public record LateMeterProperties(List<LineKey> trackedLines, ScheduleProperties schedule,
-		RealtimeProperties realtime) {
+		RealtimeProperties realtime, AnalysisProperties analysis) {
 
 	public LateMeterProperties {
 		if (trackedLines == null || trackedLines.isEmpty()) {
@@ -22,6 +22,9 @@ public record LateMeterProperties(List<LineKey> trackedLines, ScheduleProperties
 		if (realtime == null || realtime.source() == null) {
 			throw new IllegalArgumentException("latemeter.realtime.source is missing");
 		}
+		if (analysis == null || analysis.percentile() == null) {
+			throw new IllegalArgumentException("latemeter.analysis.percentile is missing");
+		}
 	}
 
 	/** @param source a web address, or a local file written as file:path/to/gtfs.zip */
@@ -30,5 +33,9 @@ public record LateMeterProperties(List<LineKey> trackedLines, ScheduleProperties
 
 	/** @param source the web address of the vehicle positions, or a local file with one download */
 	public record RealtimeProperties(Resource source) {
+	}
+
+	/** @param percentile the cautious mode of the realistic timetable, e.g. 90 */
+	public record AnalysisProperties(Double percentile) {
 	}
 }

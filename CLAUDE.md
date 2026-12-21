@@ -74,6 +74,12 @@ in pom.xml (or the library's source code), not memory or old examples.
 - Use case 3: by line + stop + hour + day type; minimum 3 observations;
   two modes – median and percentile (90, from configuration; nearest-rank).
 - Use case 4: median of the absolute delay via DelayEstimator.
+- Use case 2: always hours 0–23 for both day types; minimum 3 observations, as in use
+  cases 3 and 4; an hour with 0–2 is NOT_ENOUGH_DATA with the count.
+- Use case 3: one row per active trip of the chosen day type (scheduled + expected clock
+  time); the caller passes the DelayEstimator. Percentile: `latemeter.analysis.percentile`.
+- Use case 4: also minimum 3; lines with fewer come last with NOT_ENOUGH_DATA; ties keep
+  the order of application.yml.
 - Demo: RecordedFeed reads JSON snapshots (written by the record profile);
   a reduced GTFS ZIP in src/main/resources/demo/; a local chart.umd.min.js.
 - The web page has a BG/EN switch: Bulgarian by default, remembered in the browser,
@@ -102,11 +108,11 @@ in pom.xml (or the library's source code), not memory or old examples.
   (what the program can do, written for people) yourself.
 - Add every new decision we make together to the matching section.
 - Do not change or remove an existing decision without my explicit "yes".
-- Keep this file short; if it grows past ~120 lines, suggest what to cut.
+- Keep this file short; if it grows past ~130 lines, suggest what to cut.
 - Record every important decision (technology, approach, rejected alternative)
   as a short entry in docs/DECISIONS.md: date, what, what was rejected and why.
   No session details – the code history is in Git.
 
 ## Progress
-Step 5 of 10 (real-time collection) is done, including the daytime check of 19 Dec.
-Next: step 6. Details: docs/STATUS.md
+Step 6 of 10 (analysis services, without REST) is done, checked read-only against the
+data of 19 Dec. Next: step 7. Details: docs/STATUS.md

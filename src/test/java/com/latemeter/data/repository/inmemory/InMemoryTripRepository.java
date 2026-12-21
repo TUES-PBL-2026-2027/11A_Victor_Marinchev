@@ -1,5 +1,6 @@
 package com.latemeter.data.repository.inmemory;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -43,5 +44,13 @@ public final class InMemoryTripRepository implements TripRepository {
 		return db.trips.values().stream()
 				.filter(t -> t.gtfsTripId().equals(gtfsTripId))
 				.findFirst();
+	}
+
+	@Override
+	public List<Trip> findByIds(Set<Integer> ids) {
+		// Matches ORDER BY id: keys only grow, and LinkedHashMap keeps insertion order.
+		return db.trips.values().stream()
+				.filter(t -> ids.contains(t.id()))
+				.toList();
 	}
 }

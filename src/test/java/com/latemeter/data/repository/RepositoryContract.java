@@ -215,6 +215,22 @@ public abstract class RepositoryContract {
 	}
 
 	@Test
+	void tripsAreFoundByIdsIncludingInactiveOnes() {
+		Fixture f = fixture();
+		Trip weekend = trip("SAT", f.route(), DayType.WEEKEND, true);
+		Trip old = trip("OLD", f.route(), DayType.WEEKDAY, true);
+		trip("OTHER", f.route(), DayType.WEEKDAY, true);
+		repos.trips().deactivateAllExcept(Set.of("T1", "SAT", "OTHER"));
+
+		List<Trip> found = repos.trips().findByIds(Set.of(old.id(), f.trip().id(), weekend.id(), old.id() + 1000));
+
+		assertEquals(List.of("T1", "SAT", "OLD"), found.stream().map(Trip::gtfsTripId).toList());
+		assertEquals(DayType.WEEKEND, found.get(1).dayType());
+		assertFalse(found.get(2).active());
+		assertEquals(List.of(), repos.trips().findByIds(Set.of()));
+	}
+
+	@Test
 	void stopTimesAreUpsertedAndFoundByTripAndSequence() {
 		Fixture f = fixture();
 

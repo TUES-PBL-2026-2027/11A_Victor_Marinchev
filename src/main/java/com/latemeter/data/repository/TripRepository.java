@@ -1,5 +1,6 @@
 package com.latemeter.data.repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -24,4 +25,7 @@ public interface TripRepository {
 
 	/** Finds the trip by the id that comes in the real-time data. */
 	Optional<Trip> findByGtfsTripId(String gtfsTripId);
+
+	/** Ordered by id; inactive trips too, unknown ids are left out. */
+	List<Trip> findByIds(Set<Integer> ids);
 }

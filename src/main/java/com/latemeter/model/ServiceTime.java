@@ -79,6 +79,14 @@ public record ServiceTime(int secondsOfDay) implements Comparable<ServiceTime> {
 				.orElseThrow();
 	}
 
+	/**
+	 * The hour on the clock, 0–23: 25:10 is in hour 1. The trip stays in its own
+	 * service day, so its day type does not change.
+	 */
+	public int clockHour() {
+		return secondsOfDay / 3600 % 24;
+	}
+
 	@Override
 	public int compareTo(ServiceTime other) {
 		return Integer.compare(secondsOfDay, other.secondsOfDay);

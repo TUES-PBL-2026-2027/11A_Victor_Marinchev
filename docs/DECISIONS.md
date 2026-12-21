@@ -212,3 +212,40 @@ service (89–93% weekend dates); there is no one-day or holiday service.
 
 The evening conclusions hold. The distance is less regular than in the evening, so
 "within about 30 m" is only approximate; no rule depends on it.
+
+## 2026-12-21 – Step 6: analysis services
+- **Line statistics always have all 24 hours for both day types, and need 3 observations,
+  as the other two use cases.** An hour with 0–2 observations is NOT_ENOUGH_DATA with the
+  count. Rejected: a median from any number of observations. Reason: a median of one or
+  two delays is misleading. All 24 hours stay, because a chart needs the whole 0–23 axis.
+- **The ranking also needs 3 observations; lines with fewer come last with
+  NOT_ENOUGH_DATA.** Ties keep the order of application.yml. Rejected: leaving such lines
+  out. Reason: a tracked line must not disappear from the list silently.
+- **The realistic timetable has one row per active trip of the chosen day type.** The
+  estimate of a row comes from its group (line, stop, scheduled hour, day type), using all
+  observations in the period, including those of inactive trips. Rejected: one row per line
+  and hour. Reason: the project proposal promises the scheduled and the expected time of
+  every trip.
+- **The caller passes the DelayEstimator to the realistic timetable.** This is the classic
+  Strategy: the client chooses the strategy, the context only uses it. The API will choose
+  between the beans `medianEstimator` and `percentileEstimator`. Rejected: an enum and a map
+  of estimators inside the service. Statistics and ranking always use the median.
+- **The expected time is a clock time: 25:10 with a 3-minute delay is 01:13.**
+  Reason: the passenger reads a clock, and a timetable time cannot be negative (00:00:30
+  one minute early).
+- **The day type and the line of an observation come from `TripRepository.findByIds` and
+  `RouteRepository.findAll`.** Rejected: a new query that returns observations together with
+  line and day type. Reason: the existing queries stay the only ones that read observations.
+- **The percentile is `latemeter.analysis.percentile` (90).** A value outside 0–100 stops
+  the application at startup.
+
+Read-only check against the 13,395 arrivals collected on 19 December (all WEEKEND), with
+the services wired by the real `AnalysisConfig`:
+
+| Question | Result |
+|---|---|
+| Tram 20 by hour | WEEKEND hours 12–22 have 7–216 observations, medians +0:41 to +7:35; all WEEKDAY hours are NOT_ENOUGH_DATA |
+| Stop 1806, trolleybus 5, 13:00–14:00 | 3 observations: +1:53, +1:54, +3:37 → median +1:54, 90th percentile +3:37 (checked by hand in SQL) |
+| Stop 1806, WEEKEND | 169 trips, 81 with an estimate; trolleybus 7 has only 2 observations per hour |
+| Ranking | trolleybus 6 first (+1:14), bus 604 last (+4:40) |
+| Time per call | 0.2–0.4 s |

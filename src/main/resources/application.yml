@@ -24,6 +24,9 @@ latemeter:
     # The real moment of arrival is known to about this precision. The vehicles report
     # every 5 seconds or so; 15 seconds is enough for delays measured in minutes.
     poll-interval: 15s
+  analysis:
+    # The cautious mode of the realistic timetable: 90 = "on time in 9 out of 10 cases".
+    percentile: 90
   # Lines are identified by number AND vehicle type: tram 5 and trolleybus 5 differ.
   # Adding a line = one more entry here + restart.
   tracked-lines:

@@ -66,6 +66,18 @@ class ServiceTimeTest {
 	}
 
 	@ParameterizedTest
+	@CsvSource({
+			"00:00:00, 0",
+			"08:59:59, 8",
+			"23:59:59, 23",
+			"24:00:00, 0",
+			"25:10:00, 1",
+			"47:59:59, 23" })
+	void clockHourWrapsTimesAfterMidnight(String scheduled, int expectedHour) {
+		assertEquals(expectedHour, ServiceTime.parse(scheduled).clockHour());
+	}
+
+	@ParameterizedTest
 	@NullAndEmptySource
 	@ValueSource(strings = { "abc", "08:11", "08:60:00", "08:11:60", "-1:00:00", "123:00:00", "08.11.00",
 			"48:00:00" })

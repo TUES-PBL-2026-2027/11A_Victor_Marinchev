@@ -2,6 +2,7 @@ package com.latemeter.data.repository.jdbc;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -65,6 +66,19 @@ public class JdbcTripRepository implements TripRepository {
 				.param("gtfsTripId", gtfsTripId)
 				.query(JdbcTripRepository::mapTrip)
 				.optional();
+	}
+
+	@Override
+	public List<Trip> findByIds(Set<Integer> ids) {
+		return jdbc.sql("""
+				SELECT id, gtfs_trip_id, route_id, day_type, headsign, active
+				FROM trips
+				WHERE id = ANY(?)
+				ORDER BY id
+				""")
+				.param(ids.toArray(Integer[]::new))
+				.query(JdbcTripRepository::mapTrip)
+				.list();
 	}
 
 	static Trip mapTrip(ResultSet rs, int rowNum) throws SQLException {

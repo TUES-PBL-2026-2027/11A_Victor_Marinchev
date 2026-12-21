@@ -1,13 +1,39 @@
 # LateMeter – status
-Last updated: 2026-12-19, after step 5
+Last updated: 2026-12-21, after step 6
 
 The program keeps the official timetable of nine lines up to date in its database.
-It also records when the vehicles of these lines reach their stops. It does not show the
-delays yet.
+It also records when the vehicles of these lines reach their stops, and it can compute
+three things from these records: the delays of a line by hour, a realistic timetable for
+a stop, and a ranking of the lines. There is no web page or API for them yet.
 
 Before the first run, copy `.env.example` to `.env` and set a password.
 
 ## Working
+
+### Statistics for a line by hour
+For a chosen line and period, the program gives the typical delay (the median) and the
+number of arrivals for every hour of the day, 0 to 23, separately for weekdays and
+weekends. A night trip at 01:10 counts in hour 1, together with the other trips of its
+own day. An hour with fewer than 3 arrivals is marked as "not enough data", because a
+typical value from one or two arrivals would be misleading. Try it with
+`./mvnw test`. On the data of 19 December, tram 20 was late by between 41 seconds and
+1.5 minutes in most hours of the afternoon.
+
+### Realistic timetable for a stop
+For a chosen stop, day type and period, the program lists every trip with its scheduled
+time and the time it can be expected. The passenger chooses how careful the estimate is:
+the typical case (the median) or "on time in 9 out of 10 cases" (the 90th percentile, set
+in `application.yml`). An estimate needs at least 3 arrivals of the same line at that stop
+in the same hour; otherwise the trip is marked as "not enough data". Try it with
+`./mvnw test`. With one day of data, about half of the trips at a busy stop already have
+an estimate.
+
+### Ranking of the lines
+For a chosen period, the program orders the tracked lines from the most to the least
+punctual, by the typical delay without its sign, so that early and late arrivals do not
+cancel each other out. Lines with fewer than 3 arrivals are listed last. Try it with
+`./mvnw test`. On 19 December trolleybus 6 was the most punctual (typically 1 minute
+14 seconds off) and bus 604 the least (4 minutes 40 seconds).
 
 ### Recording the arrivals
 Every 15 seconds the program downloads where all vehicles are and notices when a vehicle
@@ -43,8 +69,7 @@ it with `./mvnw test`.
 ### Estimating the typical delay
 Many delays are reduced to one number in two ways: the median (the typical case)
 and a percentile, such as the 90th ("on time in 9 out of 10 cases"). One extreme
-delay does not distort the median. Try it with `./mvnw test`; passengers will see
-the results once the analysis is ready (steps 6–8).
+delay does not distort the median. Try it with `./mvnw test`.
 
 ### Storing the timetable and the arrivals
 The program can save and read lines, stops, trips, scheduled times and arrivals.
@@ -53,8 +78,8 @@ marked inactive instead of deleted, so the history is kept. Try it against the
 real database with `docker compose up -d`, then `./mvnw verify -Pit`.
 
 ### Automated tests
-`./mvnw test` runs 110 tests in a few seconds, without a database or internet
-access once the libraries are downloaded. `./mvnw verify -Pit` also runs 17
+`./mvnw test` runs 145 tests in a few seconds, without a database or internet
+access once the libraries are downloaded. `./mvnw verify -Pit` also runs 18
 integration tests against PostgreSQL, in a separate schema, so collected data is
 not touched.
 
@@ -64,10 +89,7 @@ and pull request. The results are in the Actions tab of the repository. The
 integration tests run only locally, to keep CI fast and simple.
 
 ## Not yet implemented
-- Statistics for a line by hour, for weekdays and weekends (steps 6–8)
-- Realistic timetable for a stop (steps 6–8)
-- Ranking of the tracked lines by punctuality (steps 6–8)
-- REST API for the three passenger features (steps 6–8)
+- REST API for the three passenger features (steps 7–8)
 - Web page with charts (step 9)
 - Bulgarian and English interface (step 9)
 - Demo mode with recorded data, without internet (step 10)
