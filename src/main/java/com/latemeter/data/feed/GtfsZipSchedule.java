@@ -39,14 +39,18 @@ final class GtfsZipSchedule implements Schedule {
 	@Override
 	public List<Route> routes() {
 		List<Route> routes = new ArrayList<>();
-		forEachRow("routes.txt", row -> {
-			Optional<VehicleType> type = VehicleType.fromGtfsRouteType(Integer.parseInt(row.required("route_type")));
-			String number = row.optional("route_short_name");
-			if (type.isPresent() && number != null) {
-				routes.add(new Route(null, row.required("route_id"), number, type.get()));
-			}
-		});
+		forEachRow("routes.txt", row -> route(row).ifPresent(routes::add));
 		return routes;
+	}
+
+	/** @return empty for a vehicle type the project does not track or a line without a number */
+	static Optional<Route> route(GtfsCsvReader row) {
+		Optional<VehicleType> type = VehicleType.fromGtfsRouteType(Integer.parseInt(row.required("route_type")));
+		String number = row.optional("route_short_name");
+		if (type.isEmpty() || number == null) {
+			return Optional.empty();
+		}
+		return Optional.of(new Route(null, row.required("route_id"), number, type.get()));
 	}
 
 	@Override

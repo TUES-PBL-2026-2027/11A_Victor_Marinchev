@@ -74,8 +74,15 @@ in pom.xml (or the library's source code), not memory or old examples.
   time); the caller passes the DelayEstimator. Percentile: `latemeter.analysis.percentile`.
 - Use case 4: also minimum 3; lines with fewer come last with NOT_ENOUGH_DATA; ties keep
   the order of application.yml.
-- Demo: RecordedFeed reads JSON snapshots (written by the record profile);
+- Demo: RecordedFeed reads JSON snapshots (written with latemeter.record.enabled);
   a reduced GTFS ZIP in src/main/resources/demo/; a local chart.umd.min.js.
+- Recording (step 9): flag `latemeter.record.enabled` (default false), not a profile. With it the
+  collection also records, from the same download of each round. May stop and start at any time
+  (laptop asleep). Writes `recordings/` (not in Git): tracked lines only, gzip JSON lines, a new
+  file every hour and every start; gtfs-<day>.zip of the tracked lines, the day changing at 04:00.
+- Demo profile (step 9): schema `latemeter_demo`; the whole recording is replayed at startup;
+  Clock fixed at the last snapshot (with a test); imports the newest saved GTFS. Demo data
+  in the repo at most ~5 MB, chosen after the recording.
 - API (step 7): query parameters are read as text by `RequestParameters`; blank = missing.
   Wrong path → 404 UNKNOWN_LINE/UNKNOWN_STOP; wrong query → 400 INVALID_PARAMETER (with the
   parameter's name) or INVALID_PERIOD. Defaults: 28 days up to today (Clock bean), at most

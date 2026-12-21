@@ -1,5 +1,6 @@
 package com.latemeter.config;
 
+import java.nio.file.Path;
 import java.util.List;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -10,7 +11,7 @@ import com.latemeter.model.LineKey;
 /** The latemeter section of application.yml. */
 @ConfigurationProperties("latemeter")
 public record LateMeterProperties(List<LineKey> trackedLines, ScheduleProperties schedule,
-		RealtimeProperties realtime, AnalysisProperties analysis) {
+		RealtimeProperties realtime, AnalysisProperties analysis, RecordProperties record, DemoProperties demo) {
 
 	public LateMeterProperties {
 		if (trackedLines == null || trackedLines.isEmpty()) {
@@ -37,5 +38,16 @@ public record LateMeterProperties(List<LineKey> trackedLines, ScheduleProperties
 
 	/** @param percentile the cautious mode of the realistic timetable, e.g. 90 */
 	public record AnalysisProperties(Double percentile) {
+	}
+
+	/**
+	 * @param enabled   true: the collection also records vehicle positions and timetables for the demo
+	 * @param directory where they are written
+	 */
+	public record RecordProperties(boolean enabled, Path directory) {
+	}
+
+	/** @param recording the folder the demo profile replays, e.g. classpath:demo/ or file:recordings/ */
+	public record DemoProperties(String recording) {
 	}
 }

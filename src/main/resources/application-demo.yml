@@ -1,0 +1,17 @@
+# The demo profile: works without internet. The timetable and the vehicle positions come from
+# a recording, which is replayed through the real collection at startup; "today" is the last
+# recorded day. Run with --spring.profiles.active=demo; PostgreSQL from compose.yaml is needed.
+spring:
+  # A schema of its own, so the demo never mixes with the collected data in public.
+  datasource:
+    url: jdbc:postgresql://localhost:5432/${POSTGRES_DB:latemeter}?currentSchema=latemeter_demo
+  flyway:
+    schemas: latemeter_demo
+
+latemeter:
+  schedule:
+    # "-" turns the daily import off: the demo timetable never changes.
+    import-cron: "-"
+  demo:
+    # The recording in the JAR. To try another one: --latemeter.demo.recording=file:recordings/
+    recording: classpath:demo/

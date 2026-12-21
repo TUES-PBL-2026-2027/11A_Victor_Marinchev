@@ -336,3 +336,63 @@ Check on the running application (port 8081) in headless Edge, with the data of 
 | Language | EN remembered after a reload; `lang` and the title change too |
 | Errors | INVALID_PERIOD and an offline network translated in both languages |
 | Phone (375 px) | no horizontal scrolling of the page; all three tabs visible |
+
+## 2026-12-21 – Step 9: recording for the demo
+- **The demo replays a recording through the real collection; it is not a copy of collected
+  arrivals.** Reason: the demo then shows the whole program working, Adapter included.
+- **Recording is a flag of the normal application, `latemeter.record.enabled` (default false).**
+  With it, each round downloads once and the same download is used for the collection and the
+  recording; the recording comes after the arrivals are stored, so a full disk cannot cost an
+  arrival. Rejected: a separate record profile and process. Reason: two processes would download
+  the same data twice. The reduced timetable is still downloaded separately, once a day.
+- **The recording may stop and start at any time.** The laptop sleeps, so there are no fixed
+  dates. A new gzip file every hour and at every start (never overwritten), and every line is
+  flushed: a killed process loses no written line, and Ctrl+C closes the file properly
+  (checked with a real Ctrl+C). Rejected: one file per day. Reason: one crash would spoil it.
+- **Only the tracked lines are recorded, as JSON lines.** Rejected: the raw protobuf. Reason:
+  it holds the whole network (about 4 times more vehicles) and cannot be read by eye.
+- **A reduced timetable is saved with the recording: gtfs-<day>.zip, only the rows of the
+  tracked lines.** A new one is downloaded once a day after 04:00 (ЦГМ publishes at about
+  03:30); a failed download is retried after 5 minutes and the saved one stays in use.
+- **A recording that was never closed is read as bytes, not with a Reader.** A Reader asks
+  for more data before returning a line, and the missing gzip ending then throws away every
+  line already read (found by a test).
+- **The demo clock is fixed at the last recorded snapshot.** Rejected: the first snapshot.
+  Reason: a recording that starts on the evening before would make "today" the wrong day and
+  the default period would leave out the recorded day.
+
+## 2026-12-21 – Step 9: demo mode
+- **The demo replays the whole recording at startup, as fast as possible.** Rejected: an
+  accelerated replay "live". Reason: the page has no live view, and the charts need the whole
+  day anyway. The replay starts on ApplicationReadyEvent, which comes after the import.
+- **RecordedFeed is the second Adapter: Adaptee `RecordingReader`, Target `RealtimeFeed`.** The
+  demo uses the normal `ArrivalCollector` and `ArrivalDetector`; only the beans of the clock,
+  the timetable source and the feed are replaced (`@Profile("demo")` / `"!demo"`).
+- **The replay commits once per hour of downloads (240), not per arrival.** Reason: a commit per
+  arrival took about 38 ms per download, about 3 minutes per recorded day; with one transaction
+  per hour it is about 11 ms. Live collection still commits every arrival.
+- **Every start replays everything again; duplicates are skipped.** Rejected: skipping the replay
+  when the schema has data. Reason: an interrupted start would then stay incomplete.
+- **The demo refuses to start with latemeter.record.enabled=true.** Reason: it would record its
+  own replay.
+- **The newest gtfs-*.zip of the recording is imported, and the daily import is off (`-`).**
+
+Check with the recording of Monday 12:38–13:01 (`--latemeter.demo.recording=file:recordings/`),
+port 8081, while the collector was still writing the last file:
+
+| Question | Result |
+|---|---|
+| Unclosed file | read to its last whole line, with a warning |
+| Replay | 91 downloads, 1047 arrivals, 0 unknown trips, 1.0 s; a second start stored only the 28 new ones |
+| Default period of the API | 2026-11-24 to 2026-12-21: ends on the recorded day |
+| Stop 1806 | 270 trips, 6 already with an estimate after 25 minutes of data |
+
+Check of the recording on Monday 12:01–12:35, port 8081 and a temporary schema, next to the running collector:
+
+| Question | Result |
+|---|---|
+| Without the flag | import and collection as before; no recordings folder |
+| With the flag, 5 minutes | 1702 vehicle positions collected and the same 1702 recorded; 202 arrivals stored |
+| Reduced timetable | 1.1 MB (9.6 MB unpacked), 10 route ids: the nine lines and the empty trolleybus 6 |
+| Size of the recording | about 0.6 KB per download (11 KB unpacked), about 90 vehicles; a whole day about 3 MB |
+| Ctrl+C | the gzip file is complete (`gzip -t`) |

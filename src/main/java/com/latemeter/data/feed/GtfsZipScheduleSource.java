@@ -33,6 +33,16 @@ public final class GtfsZipScheduleSource implements ScheduleSource {
 		}
 	}
 
+	/** Saves the ZIP as it is, e.g. to keep a copy for the demo. */
+	public void downloadTo(Path target) {
+		try {
+			download(target);
+		}
+		catch (IOException e) {
+			throw new InvalidScheduleException("Cannot download the GTFS ZIP from " + location, e);
+		}
+	}
+
 	private Schedule openCopy() throws IOException {
 		Path copy = Files.createTempFile("latemeter-gtfs-", ".zip");
 		try {

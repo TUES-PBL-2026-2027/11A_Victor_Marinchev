@@ -62,6 +62,28 @@ cancel each other out. Lines with fewer than 3 arrivals are listed last. Try it 
 `./mvnw test`, or over the web API. On 19 December trolleybus 6 was the most punctual (typically 1 minute
 14 seconds off) and bus 604 the least (4 minutes 40 seconds).
 
+### Recording data for the demo
+Started with `--latemeter.record.enabled=true`, the program records the arrivals as usual and
+also saves the positions of the vehicles of the nine lines, from the same download, together
+with the day's timetable of these lines, into the `recordings` folder. It can be stopped with
+Ctrl+C and started again at any time, for example when a laptop goes to sleep; nothing already
+written is lost. A whole day takes about 3 MB. Try it with
+`java -jar target/latemeter-0.0.1-SNAPSHOT.jar --latemeter.record.enabled=true`: after 5 minutes
+the log shows how many positions were saved for the demo.
+
+### Demo mode
+With `--spring.profiles.active=demo` the program needs no internet. It imports the recorded
+timetable, replays the recorded positions through the normal measuring at startup, and treats
+the last recorded day as "today", so the page shows that day without choosing dates. It uses a
+database schema of its own and never touches the collected data. Try it with a recording of
+your own: `java -jar target/latemeter-0.0.1-SNAPSHOT.jar --spring.profiles.active=demo
+--latemeter.demo.recording=file:recordings/`; the log says "Demo ready" after a few seconds.
+The recording of 21–23 December still has to be chosen and put into the program.
+
+### README
+The README explains what the program does, how to run it and the demo, the layers and the two
+design patterns, the web API, the three limitations, and credits ЦГМ (CC BY 4.0) and Chart.js (MIT).
+
 ### Recording the arrivals
 Every 15 seconds the program downloads where all vehicles are and notices when a vehicle
 of a tracked line reaches a stop. The moment is stored and compared with the timetable, so
@@ -105,7 +127,7 @@ marked inactive instead of deleted, so the history is kept. Try it against the
 real database with `docker compose up -d`, then `./mvnw verify -Pit`.
 
 ### Automated tests
-`./mvnw test` runs 185 tests in a few seconds, without a database or internet
+`./mvnw test` runs 217 tests in a few seconds, without a database or internet
 access once the libraries are downloaded. They also check that the Bulgarian and the
 English texts of the page have the same entries and that every code the API can return
 has a translation. `./mvnw verify -Pit` also runs 19
@@ -118,6 +140,5 @@ and pull request. The results are in the Actions tab of the repository. The
 integration tests run only locally, to keep CI fast and simple.
 
 ## Not yet implemented
-- Demo mode with recorded data, without internet (step 9)
-- README with instructions, architecture diagram and design patterns (step 9)
+- The demo recording inside the program: chosen from 21–23 December when the recording ends (step 9)
 - Final review and preparation for the defence (step 10)

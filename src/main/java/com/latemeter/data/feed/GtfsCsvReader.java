@@ -23,6 +23,7 @@ final class GtfsCsvReader implements Closeable {
 
 	private final BufferedReader reader;
 	private final Map<String, Integer> columns = new HashMap<>();
+	private final List<String> header;
 	private List<String> row;
 
 	GtfsCsvReader(InputStream in) throws IOException {
@@ -31,9 +32,20 @@ final class GtfsCsvReader implements Closeable {
 		if (!next()) {
 			throw new InvalidScheduleException("the file is empty");
 		}
+		header = List.copyOf(row);
 		for (int i = 0; i < row.size(); i++) {
 			columns.put(row.get(i).strip(), i);
 		}
+	}
+
+	/** The column names as written in the file. */
+	List<String> header() {
+		return header;
+	}
+
+	/** All fields of the current row, unquoted. */
+	List<String> fields() {
+		return List.copyOf(row);
 	}
 
 	/** @return false at the end of the file */

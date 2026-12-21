@@ -61,3 +61,6 @@ build/
 
 ### Local secrets ###
 .env
+
+### Recordings of the record profile; the chosen ones go to src/main/resources/demo ###
+/recordings/

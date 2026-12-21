@@ -8,6 +8,7 @@ import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -15,8 +16,12 @@ import com.latemeter.data.feed.RealtimeFeedException;
 import com.latemeter.service.ArrivalCollector;
 import com.latemeter.service.CollectionReport;
 
-/** Runs the collection all the time and writes a short summary in the log every few minutes. */
+/**
+ * Runs the collection all the time and writes a short summary in the log every few minutes.
+ * Not in the demo, where DemoReplayRunner replays the whole recording at once.
+ */
 @Component
+@Profile("!demo")
 public class CollectionScheduler {
 
 	private static final Logger log = LoggerFactory.getLogger(CollectionScheduler.class);
@@ -32,6 +37,7 @@ public class CollectionScheduler {
 	private int vehicles;
 	private int recorded;
 	private int duplicates;
+	private int demoPositions;
 	private final Set<String> unknownTrips = new HashSet<>();
 
 	public CollectionScheduler(ArrivalCollector collector, Clock clock) {
@@ -62,6 +68,7 @@ public class CollectionScheduler {
 		vehicles += report.vehicles();
 		recorded += report.recorded();
 		duplicates += report.duplicates();
+		demoPositions += report.demoPositions();
 		unknownTrips.addAll(report.unknownTrips());
 	}
 
@@ -73,7 +80,11 @@ public class CollectionScheduler {
 		log.info("Collection: {} downloads ({} failed rounds), {} vehicle positions on the tracked lines, "
 				+ "{} arrivals recorded, {} duplicates, {} unknown trips skipped",
 				downloads, failures, vehicles, recorded, duplicates, unknownTrips.size());
+		if (demoPositions > 0) {
+			log.info("Recording for the demo: {} vehicle positions written", demoPositions);
+		}
 		summaryStart = now;
+		demoPositions = 0;
 		downloads = 0;
 		failures = 0;
 		vehicles = 0;

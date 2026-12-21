@@ -58,6 +58,11 @@ public final class CollectionFixture {
 		return this;
 	}
 
+	/** As after a restart: no vehicles in memory, the same database. */
+	public ArrivalDetector restartedDetector() {
+		return new ArrivalDetector(List.of(TRACKED_LINE), routes, trips, stopTimes, stops);
+	}
+
 	public List<ArrivalObservation> stored() {
 		return observations.findByLine(TRACKED_LINE, DAY.minusDays(7), DAY.plusDays(7));
 	}

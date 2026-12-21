@@ -1,1 +1,129 @@
 # LateMeter
+
+LateMeter measures how late the public transport in Sofia really is and builds a realistic
+timetable from it. Every 15 seconds it reads where the vehicles of nine tracked lines are
+(GTFS Realtime), notices when a vehicle reaches a stop, and compares that moment with the
+official timetable (GTFS). From the collected arrivals it gives:
+
+- **the delays of a line by hour** (0–23, weekdays and weekends);
+- **a realistic timetable for a stop**: for every trip, the scheduled time and the time to
+  expect, as the typical case (median) or a cautious one (90th percentile);
+- **a ranking of the lines** from the most to the least punctual.
+
+A web page in Bulgarian and English shows them as charts and tables; a REST API gives them as
+JSON. A demo mode replays a recorded day, so everything works without internet.
+
+## Running it
+
+Requirements: Java 21 and Docker. Maven is not needed: the project uses the Maven Wrapper
+(`./mvnw`; on Windows `mvnw.cmd`).
+
+```sh
+cp .env.example .env          # then set POSTGRES_PASSWORD in .env
+docker compose up -d          # PostgreSQL 17
+./mvnw spring-boot:run
+```
+
+Open http://localhost:8080. At startup the application creates its tables (Flyway), imports
+the timetable of the tracked lines (about 20 seconds) and starts collecting. The timetable is
+imported again every day at 04:30. The tracked lines are in `src/main/resources/application.yml`;
+adding a line is one more entry there and a restart.
+
+## Demo mode
+
+The demo needs no internet, only the database. It imports a recorded timetable, replays
+recorded vehicle positions through the normal collection at startup, and treats the last
+recorded day as "today":
+
+```sh
+docker compose up -d
+./mvnw package
+java -jar target/latemeter-0.0.1-SNAPSHOT.jar --spring.profiles.active=demo
+```
+
+When the log says `Demo ready`, open http://localhost:8080. The demo uses its own database
+schema, `latemeter_demo`, so it never mixes with the collected data. Starting it again
+stores nothing new.
+
+The recording in `src/main/resources/demo/` was made by the application itself:
+
+```sh
+java -jar target/latemeter-0.0.1-SNAPSHOT.jar --latemeter.record.enabled=true
+```
+
+With this flag the application collects as usual and also writes, from the same downloads,
+the positions of the tracked lines and the day's timetable into `recordings/`. It can be
+stopped with Ctrl+C and started again at any time. To replay such a folder:
+`--spring.profiles.active=demo --latemeter.demo.recording=file:recordings/`.
+
+## Architecture
+
+```
+  api (REST)    scheduler (timers, startup)
+        \          /
+         v        v
+          service          business logic: detection, import, statistics
+             |
+             v
+           data            repositories (Spring JDBC) and feeds (GTFS, GTFS Realtime)
+
+  model: plain records used by all layers      config: creates and wires the objects
+```
+
+A layer only calls the layer below it. The delay is computed in one place,
+`ArrivalObservation.delay()`, never in SQL; the median and the percentile are computed in Java.
+
+Two design patterns from [refactoring.guru](https://refactoring.guru/design-patterns):
+
+- **Strategy**: `DelayEstimator` with `MedianDelayEstimator` and `PercentileDelayEstimator`.
+  `RealisticScheduleService` uses whichever estimator it is given; `StopController` chooses it
+  by the `mode` parameter.
+- **Adapter**: the service layer only knows `RealtimeFeed`. `GtfsRealtimeFeedAdapter` adapts
+  `GtfsRealtimeClient` (the protobuf feed of ЦГМ); `RecordedFeed` adapts `RecordingReader`
+  (a recording) for the demo. The collection cannot tell them apart.
+
+The reasons behind these and other decisions are in [docs/DECISIONS.md](docs/DECISIONS.md).
+
+## REST API
+
+| Request | Answer |
+|---|---|
+| `GET /api/lines` | the tracked lines |
+| `GET /api/lines/{type}/{number}/statistics` | delays by hour, e.g. `/api/lines/TRAM/20/statistics` |
+| `GET /api/stops?query=...` | stops by code or part of the name, at most 20 |
+| `GET /api/stops/{id}/timetable` | realistic timetable; `dayType=WEEKDAY\|WEEKEND`, `mode=median\|percentile` |
+| `GET /api/ranking` | lines from the most to the least punctual |
+
+Every request also takes `from` and `to` (e.g. `2026-12-21`); without them the last 28 days
+are used, and without `dayType` the type of today. Delays are whole seconds, times are
+`HH:MM:SS`. An estimate needs at least 3 arrivals, otherwise it is `NOT_ENOUGH_DATA`. Errors
+are codes, not sentences: `404 UNKNOWN_LINE`, `404 UNKNOWN_STOP`, `400 INVALID_PARAMETER`,
+`400 INVALID_PERIOD`.
+
+## Tests
+
+```sh
+./mvnw test                   # unit tests, no database (also run by GitHub Actions)
+./mvnw verify -Pit            # also the integration tests against PostgreSQL
+```
+
+Unit tests use in-memory repositories instead of a database or mocks; a shared contract test
+checks that they behave like the JDBC ones. Integration tests use a separate schema,
+`latemeter_it`.
+
+## Limitations
+
+- **No delays on days with a one-day timetable**, such as 31 December and 1 January: special
+  timetables are not imported.
+- **No delays for the first and the last stop of a trip**: the published data does not show
+  when a vehicle reaches them.
+- **The moment of arrival is known to about 15 seconds**, the interval between two downloads.
+
+## Data and licenses
+
+- Timetable and vehicle positions: **Sofia Urban Mobility Centre (ЦГМ)**,
+  [gtfs.sofiatraffic.bg](https://gtfs.sofiatraffic.bg), licensed under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The demo recording in
+  `src/main/resources/demo/` is a reduced extract of this data.
+- Charts: [Chart.js](https://www.chartjs.org) 4.6.3, MIT license, included in
+  `src/main/resources/static/vendor/` with its license file.

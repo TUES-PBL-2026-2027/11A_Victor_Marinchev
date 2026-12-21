@@ -24,6 +24,11 @@ latemeter:
     # The real moment of arrival is known to about this precision. The vehicles report
     # every 5 seconds or so; 15 seconds is enough for delays measured in minutes.
     poll-interval: 15s
+  record:
+    # true: the collection also saves the vehicle positions of the tracked lines and the day's
+    # timetable into the directory, for the demo; e.g. java -jar ... --latemeter.record.enabled=true
+    enabled: false
+    directory: recordings
   analysis:
     # The cautious mode of the realistic timetable: 90 = "on time in 9 out of 10 cases".
     percentile: 90
