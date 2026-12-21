@@ -6,18 +6,21 @@ import org.springframework.context.annotation.Configuration;
 
 import com.latemeter.data.repository.ArrivalObservationRepository;
 import com.latemeter.data.repository.RouteRepository;
+import com.latemeter.data.repository.StopRepository;
 import com.latemeter.data.repository.StopTimeRepository;
 import com.latemeter.data.repository.TripRepository;
 import com.latemeter.service.DelayStatisticsService;
 import com.latemeter.service.LineRankingService;
 import com.latemeter.service.RealisticScheduleService;
+import com.latemeter.service.StopService;
+import com.latemeter.service.TrackedLines;
 import com.latemeter.service.estimation.DelayEstimator;
 import com.latemeter.service.estimation.MedianDelayEstimator;
 import com.latemeter.service.estimation.PercentileDelayEstimator;
 
 /**
  * Creates the analysis services and the two strategies. The realistic timetable gets its
- * strategy per call; the API chooses between these two beans by name.
+ * strategy per call; the API (StopController) chooses between these two beans by name.
  */
 @Configuration(proxyBeanMethods = false)
 public class AnalysisConfig {
@@ -43,6 +46,16 @@ public class AnalysisConfig {
 	RealisticScheduleService realisticScheduleService(StopTimeRepository stopTimes,
 			ArrivalObservationRepository observations, TripRepository trips, RouteRepository routes) {
 		return new RealisticScheduleService(stopTimes, observations, trips, routes);
+	}
+
+	@Bean
+	TrackedLines trackedLines(LateMeterProperties properties) {
+		return new TrackedLines(properties.trackedLines());
+	}
+
+	@Bean
+	StopService stopService(StopRepository stops) {
+		return new StopService(stops);
 	}
 
 	@Bean

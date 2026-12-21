@@ -19,4 +19,10 @@ public interface StopRepository {
 
 	/** Ordered by id; unknown ids are left out. */
 	List<Stop> findByIds(Set<Integer> ids);
+
+	/**
+	 * Stops of active trips whose code is the query or whose name contains it, case ignored.
+	 * A matching code comes first, then by name (code point order) and id.
+	 */
+	List<Stop> searchActive(String query, int limit);
 }

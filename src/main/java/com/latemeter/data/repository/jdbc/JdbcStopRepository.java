@@ -68,6 +68,27 @@ public class JdbcStopRepository implements StopRepository {
 				.list();
 	}
 
+	@Override
+	public List<Stop> searchActive(String query, int limit) {
+		// strpos instead of LIKE: % and _ in the query are plain characters. COLLATE "C" sorts
+		// by code point, as the in-memory version does.
+		return jdbc.sql("""
+				SELECT s.id, s.gtfs_stop_id, s.code, s.name, s.latitude, s.longitude
+				FROM stops s
+				WHERE (lower(s.code) = lower(:query) OR strpos(lower(s.name), lower(:query)) > 0)
+				  AND EXISTS (SELECT 1
+				              FROM stop_times st
+				              JOIN trips t ON t.id = st.trip_id
+				              WHERE st.stop_id = s.id AND t.active)
+				ORDER BY lower(s.code) = lower(:query) IS NOT TRUE, s.name COLLATE "C", s.id
+				LIMIT :limit
+				""")
+				.param("query", query)
+				.param("limit", limit)
+				.query(JdbcStopRepository::mapStop)
+				.list();
+	}
+
 	private static Stop mapStop(ResultSet rs, int rowNum) throws SQLException {
 		return new Stop(rs.getInt("id"), rs.getString("gtfs_stop_id"), rs.getString("code"), rs.getString("name"),
 				rs.getDouble("latitude"), rs.getDouble("longitude"));

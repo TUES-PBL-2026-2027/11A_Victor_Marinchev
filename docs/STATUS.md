@@ -1,14 +1,27 @@
 # LateMeter – status
-Last updated: 2026-12-21, after step 6
+Last updated: 2026-12-21, after step 7
 
 The program keeps the official timetable of nine lines up to date in its database.
 It also records when the vehicles of these lines reach their stops, and it can compute
 three things from these records: the delays of a line by hour, a realistic timetable for
-a stop, and a ranking of the lines. There is no web page or API for them yet.
+a stop, and a ranking of the lines. They can be requested over HTTP as JSON; there is no
+web page for them yet.
 
 Before the first run, copy `.env.example` to `.env` and set a password.
 
 ## Working
+
+### Web API
+While the program runs, the three features and two helpers answer at `http://localhost:8080/api`:
+the list of tracked lines (`/lines`), a search for stops by code or part of the name
+(`/stops?query=септ`), a line's delays by hour (`/lines/TRAM/20/statistics`), a stop's
+realistic timetable (`/stops/204/timetable?mode=percentile`) and the ranking (`/ranking`).
+Without dates, the last 28 days are used; without a day type, the type of today. Delays
+come as whole seconds and times as "HH:MM:SS", and every value says whether there was
+enough data and how many arrivals it is based on. A wrong request gets a short code such
+as UNKNOWN_STOP, which the future page will translate. Try it with
+`./mvnw spring-boot:run`, then open `http://localhost:8080/api/ranking` in a browser.
+For 19 December, the API gives the same numbers as the check after step 6.
 
 ### Statistics for a line by hour
 For a chosen line and period, the program gives the typical delay (the median) and the
@@ -32,7 +45,7 @@ an estimate.
 For a chosen period, the program orders the tracked lines from the most to the least
 punctual, by the typical delay without its sign, so that early and late arrivals do not
 cancel each other out. Lines with fewer than 3 arrivals are listed last. Try it with
-`./mvnw test`. On 19 December trolleybus 6 was the most punctual (typically 1 minute
+`./mvnw test`, or over the web API. On 19 December trolleybus 6 was the most punctual (typically 1 minute
 14 seconds off) and bus 604 the least (4 minutes 40 seconds).
 
 ### Recording the arrivals
@@ -78,8 +91,8 @@ marked inactive instead of deleted, so the history is kept. Try it against the
 real database with `docker compose up -d`, then `./mvnw verify -Pit`.
 
 ### Automated tests
-`./mvnw test` runs 145 tests in a few seconds, without a database or internet
-access once the libraries are downloaded. `./mvnw verify -Pit` also runs 18
+`./mvnw test` runs 176 tests in a few seconds, without a database or internet
+access once the libraries are downloaded. `./mvnw verify -Pit` also runs 19
 integration tests against PostgreSQL, in a separate schema, so collected data is
 not touched.
 
@@ -89,8 +102,8 @@ and pull request. The results are in the Actions tab of the repository. The
 integration tests run only locally, to keep CI fast and simple.
 
 ## Not yet implemented
-- REST API for the three passenger features (steps 7–8)
-- Web page with charts (step 9)
-- Bulgarian and English interface (step 9)
-- Demo mode with recorded data, without internet (step 10)
-- README with instructions, architecture diagram and design patterns (step 10)
+- Web page with charts (step 8)
+- Bulgarian and English interface (step 8)
+- Demo mode with recorded data, without internet (step 9)
+- README with instructions, architecture diagram and design patterns (step 9)
+- Final review and preparation for the defence (step 10)

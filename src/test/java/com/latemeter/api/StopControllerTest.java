@@ -1,0 +1,153 @@
+package com.latemeter.api;
+
+import static com.latemeter.api.ApiTesting.assertError;
+import static com.latemeter.api.ApiTesting.noonOn;
+import static com.latemeter.service.AnalysisFixture.MON;
+import static com.latemeter.service.AnalysisFixture.SAT;
+import static com.latemeter.service.AnalysisFixture.SUN;
+import static com.latemeter.service.AnalysisFixture.TRAM_5;
+import static com.latemeter.service.AnalysisFixture.TUE;
+import static com.latemeter.service.AnalysisFixture.WED;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.stream.IntStream;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.latemeter.model.DayType;
+import com.latemeter.model.Stop;
+import com.latemeter.model.Trip;
+import com.latemeter.model.VehicleType;
+import com.latemeter.service.AnalysisFixture;
+import com.latemeter.service.EstimateStatus;
+import com.latemeter.service.RealisticScheduleService;
+import com.latemeter.service.StopService;
+import com.latemeter.service.estimation.MedianDelayEstimator;
+import com.latemeter.service.estimation.PercentileDelayEstimator;
+
+class StopControllerTest {
+
+	private static final LineDto TRAM_5_DTO = new LineDto("5", VehicleType.TRAM);
+
+	private final AnalysisFixture f = new AnalysisFixture();
+
+	private String stopId;
+
+	/**
+	 * At the fixture's stop "НДК", tram 5 on weekdays: 08:05 late by 1, 2 and 4 min (median 2,
+	 * 90th percentile 4), and a night trip at 25:10 never seen. On weekends: 08:30, once.
+	 */
+	@BeforeEach
+	void tramFiveAtTheStop() {
+		Trip tram0805 = f.trip(TRAM_5, DayType.WEEKDAY, "08:05:00");
+		f.trip(TRAM_5, DayType.WEEKDAY, "25:10:00");
+		Trip weekend0830 = f.trip(TRAM_5, DayType.WEEKEND, "08:30:00");
+		f.arrived(tram0805, MON, "08:06:00");
+		f.arrived(tram0805, TUE, "08:07:00");
+		f.arrived(tram0805, WED, "08:09:00");
+		f.arrived(weekend0830, SAT, "08:31:00");
+		stopId = String.valueOf(f.stop.id());
+	}
+
+	private StopController controllerOn(LocalDate today) {
+		return new StopController(new StopService(f.stops),
+				new RealisticScheduleService(f.stopTimes, f.observations, f.trips, f.routes),
+				new MedianDelayEstimator(), new PercentileDelayEstimator(90), noonOn(today));
+	}
+
+	@Test
+	void timetableHasEveryTripWithClockTimesStatusCountAndWholeSeconds() {
+		TimetableDto dto = controllerOn(SUN).timetable(stopId, "WEEKDAY", "median", "2026-12-14", "2026-12-20");
+
+		assertEquals(new StopDto(f.stop.id(), null, "НДК"), dto.stop());
+		assertEquals(DayType.WEEKDAY, dto.dayType());
+		assertEquals(EstimateMode.MEDIAN, dto.mode());
+		assertEquals(MON, dto.from());
+		assertEquals(SUN, dto.to());
+		assertEquals(List.of(
+				new TimetableRowDto(TRAM_5_DTO, "Център", "08:05:00", "08:07:00", EstimateStatus.OK, 3, 120L),
+				// 25:10:00 in the timetable is 01:10 on the clock; it stays last, as the last trip of the day.
+				new TimetableRowDto(TRAM_5_DTO, "Център", "01:10:00", null, EstimateStatus.NOT_ENOUGH_DATA, 0, null)),
+				dto.arrivals());
+	}
+
+	@Test
+	void modeChoosesTheStrategy() {
+		StopController controller = controllerOn(SUN);
+
+		TimetableRowDto median = controller.timetable(stopId, "WEEKDAY", "median", null, null).arrivals().get(0);
+		TimetableRowDto percentile = controller.timetable(stopId, "WEEKDAY", "percentile", null, null).arrivals()
+				.get(0);
+
+		assertEquals(120L, median.delaySeconds());
+		assertEquals("08:07:00", median.expected());
+		assertEquals(240L, percentile.delaySeconds());
+		assertEquals("08:09:00", percentile.expected());
+	}
+
+	@Test
+	void defaultsAreTodaysDayTypeMedianAndTheLast28Days() {
+		TimetableDto weekday = controllerOn(WED).timetable(stopId, null, null, null, null);
+		TimetableDto weekend = controllerOn(SUN).timetable(stopId, "", "", "", "");
+
+		assertEquals(DayType.WEEKDAY, weekday.dayType());
+		assertEquals(EstimateMode.MEDIAN, weekday.mode());
+		assertEquals(LocalDate.of(2026, 11, 19), weekday.from());
+		assertEquals(WED, weekday.to());
+		assertEquals(120L, weekday.arrivals().get(0).delaySeconds());
+		assertEquals(DayType.WEEKEND, weekend.dayType());
+		assertEquals(List.of(new TimetableRowDto(TRAM_5_DTO, "Център", "08:30:00", null,
+				EstimateStatus.NOT_ENOUGH_DATA, 1, null)), weekend.arrivals());
+	}
+
+	@Test
+	void stopThatDoesNotExistIsUnknown() {
+		StopController controller = controllerOn(SUN);
+
+		assertError(ErrorCode.UNKNOWN_STOP, null, () -> controller.timetable("9999", null, null, null, null));
+		assertError(ErrorCode.UNKNOWN_STOP, null, () -> controller.timetable("ndk", null, null, null, null));
+	}
+
+	@Test
+	void wrongParametersOfTheTimetableAreRejected() {
+		StopController controller = controllerOn(SUN);
+
+		assertError(ErrorCode.INVALID_PARAMETER, "dayType",
+				() -> controller.timetable(stopId, "HOLIDAY", null, null, null));
+		assertError(ErrorCode.INVALID_PARAMETER, "mode", () -> controller.timetable(stopId, null, "mean", null, null));
+		assertError(ErrorCode.INVALID_PARAMETER, "to", () -> controller.timetable(stopId, null, null, null, "today"));
+		assertError(ErrorCode.INVALID_PERIOD, null,
+				() -> controller.timetable(stopId, null, null, "2026-12-20", "2026-12-14"));
+	}
+
+	@Test
+	void stopsAreFoundByCodeOrPartOfTheName() {
+		Stop ndkCode = f.stops.upsert(new Stop(null, "S1", "1806", "Бул. България", 42.68, 23.31));
+		Stop metro = f.stop("Метростанция НДК");
+		f.trip(TRAM_5, DayType.WEEKDAY, ndkCode, "08:00:00");
+		f.trip(TRAM_5, DayType.WEEKDAY, metro, "08:10:00");
+		StopController controller = controllerOn(SUN);
+
+		assertEquals(List.of(new StopDto(ndkCode.id(), "1806", "Бул. България")), controller.search("1806"));
+		assertEquals(List.of(new StopDto(metro.id(), null, "Метростанция НДК"), new StopDto(f.stop.id(), null, "НДК")),
+				controller.search(" ндк "));
+	}
+
+	@Test
+	void atMost20StopsAreFound() {
+		IntStream.rangeClosed(1, 25).forEach(i -> f.trip(TRAM_5, DayType.WEEKDAY, f.stop("Спирка " + i), "08:00:00"));
+
+		assertEquals(20, controllerOn(SUN).search("спирка").size());
+	}
+
+	@Test
+	void searchNeedsAQuery() {
+		StopController controller = controllerOn(SUN);
+
+		assertError(ErrorCode.INVALID_PARAMETER, "query", () -> controller.search(null));
+		assertError(ErrorCode.INVALID_PARAMETER, "query", () -> controller.search(" "));
+	}
+}

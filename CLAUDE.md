@@ -47,7 +47,7 @@ in pom.xml (or the library's source code), not memory or old examples.
 
 ## Agreed details
 - Day type: WEEKEND if more than half of the service's dates are Saturday or
-  Sunday, otherwise WEEKDAY. Steps 6–8 take it from the trip, not from the date.
+  Sunday, otherwise WEEKDAY. The analysis takes it from the trip, not from the date.
 - Import at startup and daily at 04:30, in one transaction. Only tracked lines
   that have trips; only services that run in the next 7 days and have more than
   one date.
@@ -56,15 +56,9 @@ in pom.xml (or the library's source code), not memory or old examples.
 - A tracked line missing from the timetable: warning in the log, continue.
 - If the GTFS download fails, the ZIP is empty or has none of the tracked lines:
   the import stops and deactivates nothing.
-- Arrival at stop N: the first snapshot in which stop_id changes from N to N+1 (the feed
-  has no current_stop_sequence and no STOPPED_AT). The time is the vehicle's timestamp;
-  the sequence comes from stop_id and the timetable.
-- Not recorded: skipped stops, a change that was not seen (start in the middle of a trip,
-  over 60 s of silence), the first and the last stop of a trip.
-- A trip missing from the downloads is forgotten after the same 60 s, not at once.
-- A stop that is in the trip twice: the next sequence after the last known one; if still
-  unclear, skip it and write a warning in the log.
-- The feed is downloaded every 15 s (`latemeter.realtime.poll-interval`).
+- Arrival at stop N: the first snapshot in which stop_id changes from N to N+1, at the
+  vehicle's timestamp; only a change actually seen counts (60 s limit). Not the first or
+  last stop. Feed every 15 s. Details: DECISIONS.md, step 5.
 - The README must mention three limitations: no delays on days with a one-day
   timetable (31 Dec, 1 Jan); no delays for the first and the last stop of a trip;
   the moment of arrival is known to about 15 seconds.
@@ -82,9 +76,17 @@ in pom.xml (or the library's source code), not memory or old examples.
   the order of application.yml.
 - Demo: RecordedFeed reads JSON snapshots (written by the record profile);
   a reduced GTFS ZIP in src/main/resources/demo/; a local chart.umd.min.js.
+- API (step 7): query parameters are read as text by `RequestParameters`; blank = missing.
+  Wrong path → 404 UNKNOWN_LINE/UNKNOWN_STOP; wrong query → 400 INVALID_PARAMETER (with the
+  parameter's name) or INVALID_PERIOD. Defaults: 28 days up to today (Clock bean), at most
+  366; dayType of today; mode median. StopController chooses the estimator bean by mode.
+- API format: delaySeconds whole seconds (half up), times "HH:MM:SS" as clock times
+  (25:10 → 01:10:00); every answer repeats the period, day type and mode it used.
+- Stop search: stops of active trips, code or part of the name, case ignored, at most 20;
+  the URL uses the internal stop id.
 - The web page has a BG/EN switch: Bulgarian by default, remembered in the browser,
-  two dictionaries in the static page (step 9). The API returns data and error codes
-  (e.g. NOT_ENOUGH_DATA), never sentences (steps 6–8). Stop names are not translated.
+  two dictionaries in the static page (step 8). The API returns data and error codes
+  (e.g. NOT_ENOUGH_DATA), never sentences (steps 6–7). Stop names are not translated.
 
 ## Tests
 - `./mvnw test` – unit tests, no database (also in CI).
@@ -114,5 +116,6 @@ in pom.xml (or the library's source code), not memory or old examples.
   No session details – the code history is in Git.
 
 ## Progress
-Step 6 of 10 (analysis services, without REST) is done, checked read-only against the
-data of 19 Dec. Next: step 7. Details: docs/STATUS.md
+Step 7 of 10 (REST API for use cases 2–4) is done, checked with curl on port 8081.
+Next: 8 – web page (BG/EN, Chart.js); 9 – demo mode + README; 10 – final review and
+preparation for the defence. Details: docs/STATUS.md

@@ -249,3 +249,51 @@ the services wired by the real `AnalysisConfig`:
 | Stop 1806, WEEKEND | 169 trips, 81 with an estimate; trolleybus 7 has only 2 observations per hour |
 | Ranking | trolleybus 6 first (+1:14), bus 604 last (+4:40) |
 | Time per call | 0.2–0.4 s |
+
+## 2026-12-21 – Step 7: REST API
+- **Query parameters arrive as text and are read by our own code (`RequestParameters`).**
+  Rejected: Spring binding to LocalDate and int, with a handler for Spring's exceptions.
+  Reason: every wrong value gets our code and the parameter's name, and the tests cover it
+  by calling the controllers as plain objects, without spring-test or MockMvc.
+- **Errors are `{"code": ..., "parameter": ...}`; a wrong part of the path is 404, a wrong
+  query parameter 400.** So a stop id that is not a number is UNKNOWN_STOP, and a vehicle
+  type that does not exist is UNKNOWN_LINE. A blank parameter counts as missing, as an empty
+  field of a form.
+- **Default period: 28 days up to today, both ends included.** Only `to` given: the 27 days
+  before it; only `from` given: up to today. More than 366 days is INVALID_PERIOD.
+  Reason: four whole weeks have every day of the week the same number of times.
+- **Times are written by our code as clock times "HH:MM:SS"; the timetable's 25:10:00 is
+  01:10:00.** The rows keep the timetable order, so a night trip stays last. Rejected: the
+  GTFS form 25:10:00. Reason: the passenger reads a clock, and the scheduled and the expected
+  time are then in the same form.
+- **delaySeconds is rounded to the nearest second, half up; the expected time is rounded the
+  same way.** Reason: the median of two delays can end in half a second, and the two numbers
+  must agree.
+- **Every answer repeats the period, day type and mode it used.** Reason: the page must show
+  what the defaults were.
+- **StopController is the Strategy client: it gets both estimator beans by `@Qualifier` and
+  chooses by `mode`.**
+- **The tracked lines reach the API as a `TrackedLines` bean, and the stop search goes
+  through `StopService`.** Rejected: controllers that read `LateMeterProperties` or call the
+  repositories. Reason: the layers do not depend on config, and api calls only service.
+- **Stop search: stops of active trips whose code is the query or whose name contains it,
+  case ignored, at most 20.** A matching code comes first, then the name in code point order
+  (`COLLATE "C"`), the same order as in memory. `strpos` instead of LIKE, so % and _ are plain
+  characters. Active trips are only those of the tracked lines, because the import keeps only them.
+- **The stop in the URL is the internal id from the search.** Rejected: the stop code.
+  Reason: it is not unique in the schema.
+- **Jackson 3 (Spring Boot 4.2) is used with its defaults.** java.time is built in and a
+  LocalDate is written as "2026-12-21"; null fields are written (`"delaySeconds": null`). The
+  default `SORT_PROPERTIES_ALPHABETICALLY = true` does not reorder records: their fields come in
+  declaration order (checked on the running application).
+
+Check on the running application (port 8081), with the data of 19–21 December:
+
+| Question | Result |
+|---|---|
+| `/api/lines` | the nine lines in the order of application.yml |
+| `/api/stops?query=1806`, `?query=септ` | stop 1806; the three stops "УЛ. 6-ТИ СЕПТЕМВРИ" |
+| Tram 20 by hour, default period | 24 hours per day type; WEEKEND 11 hours OK, WEEKDAY 1 (the morning of 21 Dec) |
+| Stop 1806, WEEKEND, 19 Dec | 169 rows, 81 OK; trolleybus 5 at 13:03: median 114 s, percentile 217 s, as in step 6 |
+| Ranking, 19 Dec | trolleybus 6 first (75 s), bus 604 last (280 s), as in step 6 |
+| Errors | 404 UNKNOWN_LINE, UNKNOWN_STOP; 400 INVALID_PARAMETER with the name, INVALID_PERIOD |

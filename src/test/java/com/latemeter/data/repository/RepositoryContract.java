@@ -192,6 +192,32 @@ public abstract class RepositoryContract {
 	}
 
 	@Test
+	void stopsOfActiveTripsAreSearchedByCodeOrPartOfTheNameIgnoringCase() {
+		Fixture f = fixture(); // НДК, code 0001
+		Stop studentski = repos.stops().upsert(new Stop(null, "S2", "0002", "Студентски град", 42.65, 23.34));
+		Stop ndkCode = repos.stops().upsert(new Stop(null, "S3", "ндк", "Бул. България", 42.68, 23.31));
+		Stop ndk2 = repos.stops().upsert(new Stop(null, "S4", null, "Метростанция НДК", 42.68, 23.32));
+		Stop withoutTrips = repos.stops().upsert(new Stop(null, "S5", "0005", "НДК 2", 42.68, 23.32));
+		Stop onlyInactive = repos.stops().upsert(new Stop(null, "S6", "0006", "Зад НДК", 42.68, 23.32));
+		Trip old = trip("OLD", f.route(), DayType.WEEKDAY, true);
+		repos.stopTimes().upsertAll(List.of(
+				new StopTime(f.trip().id(), 1, studentski.id(), ServiceTime.parse("25:20:00")),
+				new StopTime(f.trip().id(), 2, ndkCode.id(), ServiceTime.parse("25:30:00")),
+				new StopTime(f.trip().id(), 3, ndk2.id(), ServiceTime.parse("25:40:00")),
+				new StopTime(old.id(), 1, onlyInactive.id(), ServiceTime.parse("08:00:00"))));
+		repos.trips().deactivateAllExcept(Set.of(f.trip().gtfsTripId()));
+
+		// The code matches first; then by name: "Метростанция НДК" before "НДК".
+		assertEquals(List.of(ndkCode, ndk2, f.stop()), repos.stops().searchActive("Ндк", 20));
+		assertEquals(List.of(ndkCode, ndk2), repos.stops().searchActive("ндк", 2));
+		assertEquals(List.of(studentski), repos.stops().searchActive("0002", 20));
+		assertEquals(List.of(studentski), repos.stops().searchActive("ски гр", 20));
+		assertEquals(List.of(), repos.stops().searchActive("000", 20));
+		assertEquals(List.of(), repos.stops().searchActive("%", 20));
+		assertFalse(repos.stops().searchActive("НДК", 20).contains(withoutTrips));
+	}
+
+	@Test
 	void deactivatesTripsMissingFromNewTimetable() {
 		Route route = repos.routes().upsert(new Route(null, "TM5", "5", VehicleType.TRAM));
 		for (String id : List.of("A", "B", "C")) {

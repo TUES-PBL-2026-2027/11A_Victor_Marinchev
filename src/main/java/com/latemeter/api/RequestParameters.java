@@ -1,0 +1,76 @@
+package com.latemeter.api;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
+import java.util.Locale;
+
+import com.latemeter.model.DateRange;
+import com.latemeter.model.DayType;
+
+/**
+ * Reads the query parameters, which arrive as text, so that every wrong value gives our own
+ * error code and not Spring's. A blank value counts as missing, as an empty field of a form.
+ */
+final class RequestParameters {
+
+	/** Four whole weeks: every day of the week the same number of times. */
+	static final int DEFAULT_PERIOD_DAYS = 28;
+
+	/** A leap year: a longer period is almost surely a mistake and a slow query. */
+	static final int MAX_PERIOD_DAYS = 366;
+
+	private RequestParameters() {
+	}
+
+	/**
+	 * Both ends inclusive. Without "to" the period ends today; without "from" it starts
+	 * 27 days before its end.
+	 */
+	static DateRange period(String from, String to, LocalDate today) {
+		LocalDate end = isMissing(to) ? today : date(to, "to");
+		LocalDate start = isMissing(from) ? end.minusDays(DEFAULT_PERIOD_DAYS - 1) : date(from, "from");
+		if (start.isAfter(end) || ChronoUnit.DAYS.between(start, end) + 1 > MAX_PERIOD_DAYS) {
+			throw new ApiException(ErrorCode.INVALID_PERIOD);
+		}
+		return new DateRange(start, end);
+	}
+
+	/** Without a value, the day type of today's date. */
+	static DayType dayType(String text, LocalDate today) {
+		return isMissing(text) ? DayType.of(today) : enumValue(DayType.class, text, "dayType");
+	}
+
+	static EstimateMode mode(String text) {
+		return isMissing(text) ? EstimateMode.MEDIAN : enumValue(EstimateMode.class, text, "mode");
+	}
+
+	static String required(String text, String name) {
+		if (isMissing(text)) {
+			throw new ApiException(ErrorCode.INVALID_PARAMETER, name);
+		}
+		return text.strip();
+	}
+
+	private static LocalDate date(String text, String name) {
+		try {
+			return LocalDate.parse(text.strip());
+		}
+		catch (DateTimeParseException e) {
+			throw new ApiException(ErrorCode.INVALID_PARAMETER, name);
+		}
+	}
+
+	private static <E extends Enum<E>> E enumValue(Class<E> type, String text, String name) {
+		try {
+			return Enum.valueOf(type, text.strip().toUpperCase(Locale.ROOT));
+		}
+		catch (IllegalArgumentException e) {
+			throw new ApiException(ErrorCode.INVALID_PARAMETER, name);
+		}
+	}
+
+	private static boolean isMissing(String text) {
+		return text == null || text.isBlank();
+	}
+}

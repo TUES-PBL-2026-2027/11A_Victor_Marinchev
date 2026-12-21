@@ -27,42 +27,42 @@ import com.latemeter.model.VehicleType;
  * Lines, trips and observed arrivals in memory for the analysis tests. Arrivals are given
  * as clock times, so that every delay in a test can be checked by hand.
  */
-final class AnalysisFixture {
+public final class AnalysisFixture {
 
-	static final LocalDate MON = LocalDate.of(2026, 12, 14);
-	static final LocalDate TUE = MON.plusDays(1);
-	static final LocalDate WED = MON.plusDays(2);
-	static final LocalDate FRI = MON.plusDays(4);
-	static final LocalDate SAT = MON.plusDays(5);
-	static final LocalDate SUN = MON.plusDays(6);
+	public static final LocalDate MON = LocalDate.of(2026, 12, 14);
+	public static final LocalDate TUE = MON.plusDays(1);
+	public static final LocalDate WED = MON.plusDays(2);
+	public static final LocalDate FRI = MON.plusDays(4);
+	public static final LocalDate SAT = MON.plusDays(5);
+	public static final LocalDate SUN = MON.plusDays(6);
 
-	static final LineKey TRAM_5 = new LineKey("5", VehicleType.TRAM);
-	static final LineKey TROLLEYBUS_5 = new LineKey("5", VehicleType.TROLLEYBUS);
-	static final LineKey BUS_604 = new LineKey("604", VehicleType.BUS);
-	static final LineKey TRAM_11 = new LineKey("11", VehicleType.TRAM);
+	public static final LineKey TRAM_5 = new LineKey("5", VehicleType.TRAM);
+	public static final LineKey TROLLEYBUS_5 = new LineKey("5", VehicleType.TROLLEYBUS);
+	public static final LineKey BUS_604 = new LineKey("604", VehicleType.BUS);
+	public static final LineKey TRAM_11 = new LineKey("11", VehicleType.TRAM);
 
-	final InMemoryDatabase db = new InMemoryDatabase();
-	final InMemoryRouteRepository routes = new InMemoryRouteRepository(db);
-	final InMemoryStopRepository stops = new InMemoryStopRepository(db);
-	final InMemoryTripRepository trips = new InMemoryTripRepository(db);
-	final InMemoryStopTimeRepository stopTimes = new InMemoryStopTimeRepository(db);
-	final InMemoryArrivalObservationRepository observations = new InMemoryArrivalObservationRepository(db);
+	public final InMemoryDatabase db = new InMemoryDatabase();
+	public final InMemoryRouteRepository routes = new InMemoryRouteRepository(db);
+	public final InMemoryStopRepository stops = new InMemoryStopRepository(db);
+	public final InMemoryTripRepository trips = new InMemoryTripRepository(db);
+	public final InMemoryStopTimeRepository stopTimes = new InMemoryStopTimeRepository(db);
+	public final InMemoryArrivalObservationRepository observations = new InMemoryArrivalObservationRepository(db);
 
 	/** The stop of every trip, unless a test adds another one. */
-	final Stop stop = stop("НДК");
+	public final Stop stop = stop("НДК");
 
 	private final List<Trip> created = new ArrayList<>();
 
-	Stop stop(String name) {
+	public Stop stop(String name) {
 		return stops.upsert(new Stop(null, name, null, name, 42.7, 23.3));
 	}
 
 	/** A trip that is at the fixture's stop at the scheduled time, as its stop sequence 1. */
-	Trip trip(LineKey line, DayType dayType, String scheduled) {
+	public Trip trip(LineKey line, DayType dayType, String scheduled) {
 		return trip(line, dayType, stop, scheduled);
 	}
 
-	Trip trip(LineKey line, DayType dayType, Stop at, String scheduled) {
+	public Trip trip(LineKey line, DayType dayType, Stop at, String scheduled) {
 		Route route = routes.upsert(new Route(null, line.type() + "-" + line.number(), line.number(), line.type()));
 		Trip trip = trips.upsert(new Trip(null, "T" + (created.size() + 1), route.id(), dayType, "Център", true));
 		stopTimes.upsertAll(List.of(new StopTime(trip.id(), 1, at.id(), ServiceTime.parse(scheduled))));
@@ -71,7 +71,7 @@ final class AnalysisFixture {
 	}
 
 	/** The trip leaves the timetable, as after a re-import; its observations stay. */
-	void deactivate(Trip trip) {
+	public void deactivate(Trip trip) {
 		Set<String> keep = created.stream()
 				.map(Trip::gtfsTripId)
 				.filter(id -> !id.equals(trip.gtfsTripId()))
@@ -83,21 +83,21 @@ final class AnalysisFixture {
 	 * @param clock the moment as a time of the service date, e.g. "08:12:30", or "25:13:00"
 	 *              for 01:13 on the next calendar day
 	 */
-	void arrived(Trip trip, LocalDate serviceDate, String clock) {
+	public void arrived(Trip trip, LocalDate serviceDate, String clock) {
 		StopTime stopTime = stopTimes.find(trip.id(), 1).orElseThrow();
 		observations.save(new ArrivalObservation(null, trip.id(), 1, serviceDate, stopTime.scheduledArrival(),
 				ServiceTime.parse(clock).toInstant(serviceDate)));
 	}
 
-	static Duration min(double minutes) {
+	public static Duration min(double minutes) {
 		return Duration.ofSeconds(Math.round(minutes * 60));
 	}
 
-	static DelayEstimate ok(int observations, Duration delay) {
+	public static DelayEstimate ok(int observations, Duration delay) {
 		return new DelayEstimate(EstimateStatus.OK, observations, delay);
 	}
 
-	static DelayEstimate notEnough(int observations) {
+	public static DelayEstimate notEnough(int observations) {
 		return new DelayEstimate(EstimateStatus.NOT_ENOUGH_DATA, observations, null);
 	}
 }
