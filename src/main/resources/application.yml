@@ -10,6 +10,15 @@ spring:
     password: ${POSTGRES_PASSWORD}
   flyway:
     locations: classpath:db/migration
+  # Files in the jar all carry the same date (1980), so browsers kept an old page for years
+  # and the server answered 304 even after an update. Without the date, with no-cache, the
+  # browser asks every time; the page is about 200 KB, served locally.
+  web:
+    resources:
+      cache:
+        use-last-modified: false
+        cachecontrol:
+          no-cache: true
 
 # The time zone is not configured here: it is ServiceTime.SOFIA in the code,
 # because the GTFS times mean Sofia time and main() needs it before Spring starts.

@@ -491,3 +491,16 @@ Check on port 8081 in a temporary schema (dropped afterwards), demo mode with th
 | Errors | 404 UNKNOWN_LINE; 400 INVALID_PARAMETER `dayType`, `to`; INVALID_PERIOD |
 | Page (headless Edge) | tooltip = table row; tram 11 keeps its direction on the weekend; BG and EN; no script errors |
 | Without tiles; 375 px | route and stops drawn; no page scroll, four tabs visible, the segment table scrolls in its box |
+
+## 2026-12-21 – The browser always gets the current page
+
+- **The static files are sent without `Last-Modified` and with `Cache-Control: no-cache`**
+  (`spring.web.resources.cache.use-last-modified: false`, `cachecontrol.no-cache: true`). The jar
+  gives all its files the same date, 1 February 1980. With that date and no Cache-Control, the
+  browser kept the step 10 page after the update to step 11, and even a reload got 304 Not Modified.
+  Now the browser asks for every file each time and gets the current one. Rejected: versioned file
+  names (`app.js?v=…` or a content hash), which need a build step or a template, and a cache time,
+  which still shows an old page for that long. Reason: the page is about 200 KB served locally, so
+  loading it each time costs nothing noticeable.
+- **`StaticFilesCachingTest` starts only the web part with the real application.yml, without a
+  database.** It fails with the old settings (checked).

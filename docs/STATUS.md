@@ -153,11 +153,12 @@ marked inactive instead of deleted, so the history is kept. Try it against the
 real database with `docker compose up -d`, then `./mvnw verify -Pit`.
 
 ### Automated tests
-`./mvnw test` runs 255 tests in a few seconds, without a database or internet
+`./mvnw test` runs 263 tests in a few seconds, without a database or internet
 access once the libraries are downloaded. They also check that the Bulgarian and the
 English texts of the page have the same entries, that every code the API can return
-has a translation, and that every file the page loads is part of the program, each library
-with its license. `./mvnw verify -Pit` also runs 20
+has a translation, that every file the page loads is part of the program, each library
+with its license, and that the browser always gets the current page after an update
+instead of an old copy from its cache. `./mvnw verify -Pit` also runs 20
 integration tests against PostgreSQL, in a separate schema, so collected data is
 not touched.
 
