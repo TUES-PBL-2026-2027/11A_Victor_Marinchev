@@ -1,5 +1,5 @@
 # LateMeter – status
-Last updated: 2026-12-21, after step 8
+Last updated: 2026-12-21, after step 10
 
 The program keeps the official timetable of nine lines up to date in its database.
 It also records when the vehicles of these lines reach their stops, and it can compute
@@ -16,8 +16,10 @@ While the program runs, `http://localhost:8080` shows three tabs. "Line by hour"
 typical delay of a chosen line for every hour of the day, weekdays and weekends as two lines;
 an hour with too few arrivals is left as a gap, and pointing at it shows how many there were.
 "Realistic timetable" finds a stop by its code or part of its name while you type and lists
-every trip with its scheduled time, the time to expect and the delay; a switch chooses the
-typical or the cautious (90%) estimate. "Ranking" shows the lines from the most to the least
+every trip with its scheduled time, the time to expect, the delay and what the estimate is based
+on ("by trip" or "by hour"); a switch chooses the typical or the cautious (90%) estimate.
+Choosing a row opens a chart of that trip at that stop day by day: a bar per day, below zero
+when it came early, and a dashed line of the estimate. "Ranking" shows the lines from the most to the least
 punctual as a bar chart and a table, with the lines without enough data listed separately.
 One period at the top applies to all three tabs; empty means the last 28 days. A БГ/EN switch
 changes the language and is remembered; stop names stay as ЦГМ publishes them. The page works
@@ -29,7 +31,8 @@ the light or dark theme of the system, and credits the data source at the bottom
 While the program runs, the three features and two helpers answer at `http://localhost:8080/api`:
 the list of tracked lines (`/lines`), a search for stops by code or part of the name
 (`/stops?query=септ`), a line's delays by hour (`/lines/TRAM/20/statistics`), a stop's
-realistic timetable (`/stops/204/timetable?mode=percentile`) and the ranking (`/ranking`).
+realistic timetable (`/stops/204/timetable?mode=percentile`), one trip of it day by day
+(`/stops/204/lines/TROLLEYBUS/5/history?time=12:36:00`) and the ranking (`/ranking`).
 Without dates, the last 28 days are used; without a day type, the type of today. Delays
 come as whole seconds and times as "HH:MM:SS", and every value says whether there was
 enough data and how many arrivals it is based on. A wrong request gets a short code such
@@ -50,10 +53,12 @@ typical value from one or two arrivals would be misleading. Try it with
 For a chosen stop, day type and period, the program lists every trip with its scheduled
 time and the time it can be expected. The passenger chooses how careful the estimate is:
 the typical case (the median) or "on time in 9 out of 10 cases" (the 90th percentile, set
-in `application.yml`). An estimate needs at least 3 arrivals of the same line at that stop
-in the same hour; otherwise the trip is marked as "not enough data". Try it with
-`./mvnw test`. With one day of data, about half of the trips at a busy stop already have
-an estimate.
+in `application.yml`). The estimate of a trip comes from the same trip (the same line at the
+same scheduled time) on at least 3 days, one arrival per day, even if ЦГМ has given the trip a
+new number in a new timetable. With fewer days, it comes from all arrivals of the line at that
+stop in the same hour, and the page says so; with fewer than 3 there too, the trip is marked as
+"not enough data". Try it with `./mvnw test`. With one day of data, about half of the trips at a
+busy stop already have an estimate by hour; estimates by trip need three days of the same day type.
 
 ### Ranking of the lines
 For a chosen period, the program orders the tracked lines from the most to the least
@@ -74,11 +79,13 @@ the log shows how many positions were saved for the demo.
 ### Demo mode
 With `--spring.profiles.active=demo` the program needs no internet. It imports the recorded
 timetable, replays the recorded positions through the normal measuring at startup, and treats
-the last recorded day as "today", so the page shows that day without choosing dates. It uses a
+the last recorded day as "today", so the page shows that day without choosing dates. It
+imports the timetables that ran on the recorded days, so a recording of several days works even
+if the timetable changed in between (for example to the holiday one). It uses a
 database schema of its own and never touches the collected data. Try it with a recording of
 your own: `java -jar target/latemeter-0.0.1-SNAPSHOT.jar --spring.profiles.active=demo
 --latemeter.demo.recording=file:recordings/`; the log says "Demo ready" after a few seconds.
-The recording of 21–23 December still has to be chosen and put into the program.
+The recording of several days (up to about 25 MB) still has to be chosen and put into the program.
 
 ### README
 The README explains what the program does, how to run it and the demo, the layers and the two
@@ -127,7 +134,7 @@ marked inactive instead of deleted, so the history is kept. Try it against the
 real database with `docker compose up -d`, then `./mvnw verify -Pit`.
 
 ### Automated tests
-`./mvnw test` runs 217 tests in a few seconds, without a database or internet
+`./mvnw test` runs 237 tests in a few seconds, without a database or internet
 access once the libraries are downloaded. They also check that the Bulgarian and the
 English texts of the page have the same entries and that every code the API can return
 has a translation. `./mvnw verify -Pit` also runs 19
@@ -140,5 +147,6 @@ and pull request. The results are in the Actions tab of the repository. The
 integration tests run only locally, to keep CI fast and simple.
 
 ## Not yet implemented
-- The demo recording inside the program: chosen from 21–23 December when the recording ends (step 9)
-- Final review and preparation for the defence (step 10)
+- The demo recording inside the program: several recorded days, chosen when the recording ends (step 9)
+- A heat map: where along the route of a line time is lost (step 11)
+- Final review and preparation for the defence (step 12)

@@ -38,7 +38,9 @@ public class ScheduleImportConfig {
 		return new GtfsZipScheduleSource(properties.schedule().source());
 	}
 
+	/** In the demo, DemoConfig gives one for the days of the recording. */
 	@Bean
+	@Profile("!demo")
 	ScheduleSelector scheduleSelector(LateMeterProperties properties, Clock clock) {
 		return new ScheduleSelector(properties.trackedLines(), clock);
 	}

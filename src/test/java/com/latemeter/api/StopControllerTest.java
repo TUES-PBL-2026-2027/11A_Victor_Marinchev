@@ -22,9 +22,11 @@ import com.latemeter.model.Stop;
 import com.latemeter.model.Trip;
 import com.latemeter.model.VehicleType;
 import com.latemeter.service.AnalysisFixture;
+import com.latemeter.service.EstimateBasis;
 import com.latemeter.service.EstimateStatus;
 import com.latemeter.service.RealisticScheduleService;
 import com.latemeter.service.StopService;
+import com.latemeter.service.TrackedLines;
 import com.latemeter.service.estimation.MedianDelayEstimator;
 import com.latemeter.service.estimation.PercentileDelayEstimator;
 
@@ -53,7 +55,7 @@ class StopControllerTest {
 	}
 
 	private StopController controllerOn(LocalDate today) {
-		return new StopController(new StopService(f.stops),
+		return new StopController(new StopService(f.stops), new TrackedLines(List.of(TRAM_5)),
 				new RealisticScheduleService(f.stopTimes, f.observations, f.trips, f.routes),
 				new MedianDelayEstimator(), new PercentileDelayEstimator(90), noonOn(today));
 	}
@@ -68,9 +70,11 @@ class StopControllerTest {
 		assertEquals(MON, dto.from());
 		assertEquals(SUN, dto.to());
 		assertEquals(List.of(
-				new TimetableRowDto(TRAM_5_DTO, "Център", "08:05:00", "08:07:00", EstimateStatus.OK, 3, 120L),
+				new TimetableRowDto(TRAM_5_DTO, "Център", "08:05:00", "08:07:00", EstimateStatus.OK,
+						EstimateBasis.TRIP, 3, 120L),
 				// 25:10:00 in the timetable is 01:10 on the clock; it stays last, as the last trip of the day.
-				new TimetableRowDto(TRAM_5_DTO, "Център", "01:10:00", null, EstimateStatus.NOT_ENOUGH_DATA, 0, null)),
+				new TimetableRowDto(TRAM_5_DTO, "Център", "01:10:00", null, EstimateStatus.NOT_ENOUGH_DATA, null, 0,
+						null)),
 				dto.arrivals());
 	}
 
@@ -100,7 +104,7 @@ class StopControllerTest {
 		assertEquals(120L, weekday.arrivals().get(0).delaySeconds());
 		assertEquals(DayType.WEEKEND, weekend.dayType());
 		assertEquals(List.of(new TimetableRowDto(TRAM_5_DTO, "Център", "08:30:00", null,
-				EstimateStatus.NOT_ENOUGH_DATA, 1, null)), weekend.arrivals());
+				EstimateStatus.NOT_ENOUGH_DATA, null, 1, null)), weekend.arrivals());
 	}
 
 	@Test
@@ -121,6 +125,66 @@ class StopControllerTest {
 		assertError(ErrorCode.INVALID_PARAMETER, "to", () -> controller.timetable(stopId, null, null, null, "today"));
 		assertError(ErrorCode.INVALID_PERIOD, null,
 				() -> controller.timetable(stopId, null, null, "2026-12-20", "2026-12-14"));
+	}
+
+	@Test
+	void historyHasEveryDayOfTheTripWithClockTimesAndWholeSeconds() {
+		TripHistoryDto dto = controllerOn(SUN).history(stopId, "tram", "5", "08:05:00", "WEEKDAY", "median",
+				"2026-12-14", "2026-12-20");
+
+		assertEquals(new TripHistoryDto(new StopDto(f.stop.id(), null, "НДК"), TRAM_5_DTO, "08:05:00", DayType.WEEKDAY,
+				EstimateMode.MEDIAN, MON, SUN, EstimateStatus.OK, 3, 120L, List.of(
+						new TripHistoryDto.Day(MON, "08:06:00", 60),
+						new TripHistoryDto.Day(TUE, "08:07:00", 120),
+						new TripHistoryDto.Day(WED, "08:09:00", 240))), dto);
+	}
+
+	@Test
+	void historyFollowsTheModeAndTheDefaults() {
+		StopController controller = controllerOn(SUN);
+
+		TripHistoryDto percentile = controller.history(stopId, "TRAM", "5", "08:05:00", "WEEKDAY", "percentile", null,
+				null);
+		TripHistoryDto weekend = controller.history(stopId, "TRAM", "5", " 08:30:00 ", null, null, null, null);
+
+		assertEquals(240L, percentile.delaySeconds());
+		assertEquals(DayType.WEEKEND, weekend.dayType());
+		assertEquals(EstimateMode.MEDIAN, weekend.mode());
+		assertEquals(LocalDate.of(2026, 11, 23), weekend.from());
+		assertEquals(SUN, weekend.to());
+		assertEquals(EstimateStatus.NOT_ENOUGH_DATA, weekend.status());
+		assertEquals(1, weekend.observations());
+		assertEquals(null, weekend.delaySeconds());
+		assertEquals(List.of(new TripHistoryDto.Day(SAT, "08:31:00", 60)), weekend.days());
+	}
+
+	@Test
+	void historyOfANightTripUsesItsClockTime() {
+		TripHistoryDto dto = controllerOn(SUN).history(stopId, "TRAM", "5", "01:10:00", "WEEKDAY", null, null, null);
+
+		assertEquals("01:10:00", dto.scheduled());
+		assertEquals(List.of(), dto.days());
+		assertEquals(EstimateStatus.NOT_ENOUGH_DATA, dto.status());
+	}
+
+	@Test
+	void wrongPathOrParametersOfTheHistoryAreRejected() {
+		StopController controller = controllerOn(SUN);
+
+		assertError(ErrorCode.UNKNOWN_STOP, null,
+				() -> controller.history("9999", "TRAM", "5", "08:05:00", null, null, null, null));
+		assertError(ErrorCode.UNKNOWN_LINE, null,
+				() -> controller.history(stopId, "TRAM", "99", "08:05:00", null, null, null, null));
+		assertError(ErrorCode.UNKNOWN_LINE, null,
+				() -> controller.history(stopId, "SHIP", "5", "08:05:00", null, null, null, null));
+		for (String time : new String[] { null, " ", "8:05:00", "08:05", "24:00:00", "25:10:00", "08:05:00.5" }) {
+			assertError(ErrorCode.INVALID_PARAMETER, "time",
+					() -> controller.history(stopId, "TRAM", "5", time, null, null, null, null));
+		}
+		assertError(ErrorCode.INVALID_PARAMETER, "mode",
+				() -> controller.history(stopId, "TRAM", "5", "08:05:00", null, "mean", null, null));
+		assertError(ErrorCode.INVALID_PERIOD, null,
+				() -> controller.history(stopId, "TRAM", "5", "08:05:00", null, null, "2026-12-20", "2026-12-14"));
 	}
 
 	@Test

@@ -28,6 +28,7 @@ import org.springframework.core.io.ClassPathResource;
 
 import com.latemeter.model.DayType;
 import com.latemeter.model.VehicleType;
+import com.latemeter.service.EstimateBasis;
 import com.latemeter.service.EstimateStatus;
 
 /**
@@ -44,7 +45,7 @@ class PageTranslationsTest {
 	private static final Pattern JS_STRING = Pattern.compile("\"([a-z]+(?:\\.[A-Za-z_]+)+)\"");
 
 	/** The query parameters RequestParameters can name in INVALID_PARAMETER. */
-	private static final List<String> QUERY_PARAMETERS = List.of("from", "to", "dayType", "mode", "query");
+	private static final List<String> QUERY_PARAMETERS = List.of("from", "to", "dayType", "mode", "query", "time");
 
 	/** Errors the page makes itself: no answer at all, or an answer without a known code. */
 	private static final List<String> PAGE_ERRORS = List.of("NETWORK", "UNEXPECTED");
@@ -91,6 +92,7 @@ class PageTranslationsTest {
 		List<String> required = new ArrayList<>();
 		required.addAll(prefixed("error.", ErrorCode.values()));
 		required.addAll(prefixed("status.", EstimateStatus.values()));
+		required.addAll(prefixed("basis.", EstimateBasis.values()));
 		required.addAll(prefixed("vehicle.", VehicleType.values()));
 		required.addAll(prefixed("dayType.", DayType.values()));
 		required.addAll(prefixed("mode.", EstimateMode.values()));
@@ -125,7 +127,7 @@ class PageTranslationsTest {
 		Object percentile = sources.getFirst().getProperty("latemeter.analysis.percentile");
 		assertNotNull(percentile);
 		for (String language : dictionaries.keySet()) {
-			for (String key : List.of("mode.PERCENTILE", "mode.hint")) {
+			for (String key : List.of("mode.PERCENTILE", "mode.hint", "history.line.PERCENTILE")) {
 				String text = dictionaries.get(language).get(key);
 				assertTrue(text.contains(percentile + "%"),
 						language + " " + key + " should say " + percentile + "%: " + text);

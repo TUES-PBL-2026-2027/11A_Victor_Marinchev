@@ -396,3 +396,44 @@ Check of the recording on Monday 12:01–12:35, port 8081 and a temporary schema
 | Reduced timetable | 1.1 MB (9.6 MB unpacked), 10 route ids: the nine lines and the empty trolleybus 6 |
 | Size of the recording | about 0.6 KB per download (11 KB unpacked), about 90 vehicles; a whole day about 3 MB |
 | Ctrl+C | the gzip file is complete (`gzip -t`) |
+
+## 2026-12-21 – Step 10: estimate by trip, a trip day by day
+- **A row of the realistic timetable is estimated from its own trip: line + stop + scheduled
+  clock time + day type, one arrival per service date, all days of the period.** With fewer than
+  3 days, from the hour as before (line, stop, scheduled hour, day type); with fewer than 3 there
+  too, NOT_ENOUGH_DATA. The answer says which: `basis` TRIP or HOUR. This changes the rule of
+  step 6 ("by line, stop, hour and day type"). Rejected: the GTFS trip_id. Reason: ЦГМ gives a
+  trip a new trip_id with every timetable (step 4), so its history would start again.
+- **The key uses the clock time, as the hour group uses the clock hour: 25:10 is 01:10.** Checked
+  in the database: no line, stop and day type has both 01:10 and 25:10. So the API keeps clock
+  times, also in the `time` parameter of the history.
+- **Two vehicles with the same key on the same day: the first arrival counts.** Tram 22 runs a
+  short and a full trip together, at the same stops at the same minutes (345 of 78,585 keys; 5
+  such pairs observed on 21 December, about a minute apart). Rejected: counting both. Reason: one
+  day would count twice. The same rule as for a duplicate observation.
+- **`GET /api/stops/{id}/lines/{type}/{number}/history?time=HH:MM:SS`: one trip day by day.**
+  Same dayType, mode and period as the timetable; the estimate of the trip only, without the
+  fallback to the hour. `time` is strict "HH:MM:SS", 00:00:00–23:59:59, as the API writes it.
+- **The page opens a trip under its row: a bar per day (early below zero) and a dashed line of
+  the estimate by the chosen mode,** the same number as in the row. One bar colour (slot 1): the
+  sign is shown by the position against zero, not by colour. A table under "Show as a table".
+- **The demo imports the services of the recorded days (from the day before the first one to the
+  last one), not "today + 7 days".** Reason: a recording that ends on 27 December, with holiday
+  services until the 30th, would otherwise leave out the weekday trips of 21–23 December, and
+  their positions would be "unknown trips". The day before: a trip seen at 00:30 may belong to the
+  previous service day. The normal import is unchanged. Checked: the saved GTFS still lists the
+  past dates of December, so the window finds them.
+- **The demo data in the repository may be up to about 25 MB** (was about 5 MB): several days are
+  needed for 3 arrivals of the same trip.
+
+Check on port 8081 in a temporary schema (dropped afterwards), with the recording of 21 December
+and two synthetic copies moved to 22 and 23 December (only to see the TRIP path; never used as
+demo data):
+
+| Question | Result |
+|---|---|
+| Replay | 2418 downloads, 26,259 arrivals, 0 unknown trips |
+| Stop 1806, weekday | 270 trips: 54 by trip, 35 by hour, 181 not enough data |
+| History of trolleybus 5 at 12:36 | 3 days, median +6:18, the same as the row |
+| Errors | 404 UNKNOWN_LINE, UNKNOWN_STOP; 400 INVALID_PARAMETER `time`, INVALID_PERIOD |
+| Page (headless Edge) | the trip opens under its row, BG and EN, percentile reloads it, 375 px without page scroll |

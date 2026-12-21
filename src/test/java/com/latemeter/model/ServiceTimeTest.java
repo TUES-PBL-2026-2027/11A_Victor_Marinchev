@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZonedDateTime;
 
 import org.junit.jupiter.api.Test;
@@ -75,6 +76,17 @@ class ServiceTimeTest {
 			"47:59:59, 23" })
 	void clockHourWrapsTimesAfterMidnight(String scheduled, int expectedHour) {
 		assertEquals(expectedHour, ServiceTime.parse(scheduled).clockHour());
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+			"08:30:00, 08:30:00",
+			"23:59:59, 23:59:59",
+			"24:00:00, 00:00:00",
+			"25:10:00, 01:10:00",
+			"47:59:59, 23:59:59" })
+	void clockTimeWrapsTimesAfterMidnight(String scheduled, String expected) {
+		assertEquals(LocalTime.parse(expected), ServiceTime.parse(scheduled).clockTime());
 	}
 
 	@ParameterizedTest

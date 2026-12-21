@@ -87,6 +87,11 @@ public record ServiceTime(int secondsOfDay) implements Comparable<ServiceTime> {
 		return secondsOfDay / 3600 % 24;
 	}
 
+	/** The time on the clock, as the passenger reads it: 25:10 is 01:10. */
+	public LocalTime clockTime() {
+		return LocalTime.ofSecondOfDay(secondsOfDay % (24 * 3600));
+	}
+
 	@Override
 	public int compareTo(ServiceTime other) {
 		return Integer.compare(secondsOfDay, other.secondsOfDay);

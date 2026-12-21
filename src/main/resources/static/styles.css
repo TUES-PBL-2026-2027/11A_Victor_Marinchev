@@ -391,6 +391,63 @@ th {
 	color: var(--text-secondary);
 }
 
+/* ---- One trip day by day, opened under its row ---- */
+
+.timetable tbody tr:not(.history-row) {
+	cursor: pointer;
+}
+
+.timetable tbody tr:not(.history-row):hover,
+.timetable tr.selected {
+	background: var(--hover-band);
+}
+
+.row-toggle,
+.link-button {
+	border: 0;
+	background: transparent;
+	color: var(--accent);
+	font: inherit;
+	cursor: pointer;
+}
+
+.row-toggle {
+	min-width: 32px;
+	min-height: 32px;
+	border-radius: 8px;
+}
+
+.history-row > td {
+	padding: 12px 0 16px;
+	cursor: default;
+}
+
+/* The table may scroll sideways on a phone; the panel stays as wide as the screen and in view. */
+.history {
+	position: sticky;
+	left: 0;
+	max-width: calc(100vw - 52px);
+}
+
+.history-header {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.history-header h3 {
+	margin: 0;
+}
+
+.history .message {
+	margin-top: 8px;
+}
+
+.chart-box.history-chart {
+	height: 260px;
+}
+
 .stop-results {
 	list-style: none;
 	margin: 8px 0 0;

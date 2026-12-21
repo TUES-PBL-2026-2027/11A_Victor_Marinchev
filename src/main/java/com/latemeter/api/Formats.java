@@ -41,6 +41,6 @@ final class Formats {
 
 	/** As a clock time: GTFS writes 01:10 after midnight as 25:10:00. */
 	static String clock(ServiceTime time) {
-		return clock(LocalTime.ofSecondOfDay(time.secondsOfDay() % (24 * 3600)));
+		return clock(time.clockTime());
 	}
 }

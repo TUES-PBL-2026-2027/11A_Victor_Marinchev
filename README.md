@@ -7,11 +7,13 @@ official timetable (GTFS). From the collected arrivals it gives:
 
 - **the delays of a line by hour** (0–23, weekdays and weekends);
 - **a realistic timetable for a stop**: for every trip, the scheduled time and the time to
-  expect, as the typical case (median) or a cautious one (90th percentile);
+  expect, as the typical case (median) or a cautious one (90th percentile). The estimate comes
+  from the same trip on several days, or from its hour when the trip has fewer than 3 days; a
+  chart shows the delay of one trip day by day;
 - **a ranking of the lines** from the most to the least punctual.
 
 A web page in Bulgarian and English shows them as charts and tables; a REST API gives them as
-JSON. A demo mode replays a recorded day, so everything works without internet.
+JSON. A demo mode replays recorded days, so everything works without internet.
 
 ## Running it
 
@@ -33,7 +35,8 @@ adding a line is one more entry there and a restart.
 
 The demo needs no internet, only the database. It imports a recorded timetable, replays
 recorded vehicle positions through the normal collection at startup, and treats the last
-recorded day as "today":
+recorded day as "today". It imports the services that ran on the recorded days, not those of
+the next 7 days, so that the trips of the first recorded days are known:
 
 ```sh
 docker compose up -d
@@ -91,7 +94,8 @@ The reasons behind these and other decisions are in [docs/DECISIONS.md](docs/DEC
 | `GET /api/lines` | the tracked lines |
 | `GET /api/lines/{type}/{number}/statistics` | delays by hour, e.g. `/api/lines/TRAM/20/statistics` |
 | `GET /api/stops?query=...` | stops by code or part of the name, at most 20 |
-| `GET /api/stops/{id}/timetable` | realistic timetable; `dayType=WEEKDAY\|WEEKEND`, `mode=median\|percentile` |
+| `GET /api/stops/{id}/timetable` | realistic timetable; `dayType=WEEKDAY\|WEEKEND`, `mode=median\|percentile`; `basis` of each row: `TRIP` or `HOUR` |
+| `GET /api/stops/{id}/lines/{type}/{number}/history?time=08:30:00` | one trip at the stop day by day, with its estimate; same `dayType` and `mode` |
 | `GET /api/ranking` | lines from the most to the least punctual |
 
 Every request also takes `from` and `to` (e.g. `2026-12-21`); without them the last 28 days

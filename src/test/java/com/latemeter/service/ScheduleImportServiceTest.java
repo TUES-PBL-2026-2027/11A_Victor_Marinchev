@@ -24,6 +24,7 @@ import com.latemeter.data.repository.inmemory.InMemoryRouteRepository;
 import com.latemeter.data.repository.inmemory.InMemoryStopRepository;
 import com.latemeter.data.repository.inmemory.InMemoryStopTimeRepository;
 import com.latemeter.data.repository.inmemory.InMemoryTripRepository;
+import com.latemeter.model.DateRange;
 import com.latemeter.model.DayType;
 import com.latemeter.model.LineKey;
 import com.latemeter.model.ServiceTime;
@@ -37,6 +38,7 @@ class ScheduleImportServiceTest {
 	private static final LineKey BUS_604 = new LineKey("604", VehicleType.BUS);
 	private static final LineKey TROLLEYBUS_6 = new LineKey("6", VehicleType.TROLLEYBUS);
 	private static final LineKey TRAM_20 = new LineKey("20", VehicleType.TRAM);
+	private static final List<LineKey> TRACKED = List.of(BUS_604, TROLLEYBUS_6, TRAM_20);
 
 	@TempDir
 	private Path folder;
@@ -96,6 +98,39 @@ class ScheduleImportServiceTest {
 
 		importOn(springStart.plusDays(1), zip);
 		assertTrue(trip("604-SPRING").active());
+	}
+
+	@Test
+	void demoImportsTheServicesOfTheRecordedDaysEvenIfTheyHaveEnded() {
+		// Recorded Monday 21 to Sunday 27 Dec: the weekday service runs only until Wednesday 23.
+		DateRange recorded = new DateRange(LocalDate.of(2026, 12, 20), LocalDate.of(2026, 12, 27));
+
+		importOn(LocalDate.of(2026, 12, 27), GtfsZip.small());
+		assertTrue(trips.findByGtfsTripId("604-WEEKDAY").isEmpty(), "today + 7 days leaves it out");
+
+		ImportReport report = importWith(ScheduleSelector.forDays(TRACKED, recorded), GtfsZip.small());
+
+		assertEquals(0, report.deactivatedTrips());
+		assertTrue(trip("604-WEEKDAY").active());
+		assertTrue(trip("604-WEEKEND").active());
+		assertTrue(trip("6-NIGHT").active());
+		// The other rules stay: no one-day service, nothing outside the days.
+		assertTrue(trips.findByGtfsTripId("604-ONE-DAY").isEmpty());
+		assertTrue(trips.findByGtfsTripId("604-SPRING").isEmpty());
+	}
+
+	@Test
+	void demoWindowIncludesBothEnds() {
+		LocalDate lastWeekday = LocalDate.of(2026, 12, 23);
+
+		importWith(ScheduleSelector.forDays(TRACKED, new DateRange(lastWeekday, lastWeekday)), GtfsZip.small());
+		assertTrue(trip("604-WEEKDAY").active());
+		assertTrue(trips.findByGtfsTripId("604-WEEKEND").isEmpty());
+
+		DateRange holidays = new DateRange(lastWeekday.plusDays(1), LocalDate.of(2026, 12, 25));
+		importWith(ScheduleSelector.forDays(TRACKED, holidays), GtfsZip.small());
+		assertFalse(trip("604-WEEKDAY").active());
+		assertTrue(trip("604-WEEKEND").active());
 	}
 
 	@Test
@@ -213,7 +248,14 @@ class ScheduleImportServiceTest {
 
 	private ImportReport importOn(LocalDate today, Path zip) {
 		Clock clock = Clock.fixed(ServiceTime.parse("04:30:00").toInstant(today), ServiceTime.SOFIA);
-		ScheduleSelector selector = new ScheduleSelector(List.of(BUS_604, TROLLEYBUS_6, TRAM_20), clock);
+		return importWith(new ScheduleSelector(TRACKED, clock), zip);
+	}
+
+	private ImportReport importWith(ScheduleSelector selector, GtfsZip zip) {
+		return importWith(selector, zip.writeTo(folder.resolve("gtfs.zip")));
+	}
+
+	private ImportReport importWith(ScheduleSelector selector, Path zip) {
 		return new ScheduleImportService(GtfsZip.sourceOf(zip), selector, new InMemoryRouteRepository(db), stops,
 				trips, stopTimes, TransactionOperations.withoutTransaction()).importSchedule();
 	}

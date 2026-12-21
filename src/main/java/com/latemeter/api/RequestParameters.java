@@ -1,7 +1,10 @@
 package com.latemeter.api;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 
@@ -19,6 +22,10 @@ final class RequestParameters {
 
 	/** A leap year: a longer period is almost surely a mistake and a slow query. */
 	static final int MAX_PERIOD_DAYS = 366;
+
+	/** Strict: "8:30" or "08:30" would be read differently by different clients. */
+	private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm:ss")
+			.withResolverStyle(ResolverStyle.STRICT);
 
 	private RequestParameters() {
 	}
@@ -50,6 +57,16 @@ final class RequestParameters {
 			throw new ApiException(ErrorCode.INVALID_PARAMETER, name);
 		}
 		return text.strip();
+	}
+
+	/** A required clock time "HH:MM:SS", as the API writes it: 00:00:00 to 23:59:59. */
+	static LocalTime clockTime(String text, String name) {
+		try {
+			return LocalTime.parse(required(text, name), CLOCK);
+		}
+		catch (DateTimeParseException e) {
+			throw new ApiException(ErrorCode.INVALID_PARAMETER, name);
+		}
 	}
 
 	private static LocalDate date(String text, String name) {

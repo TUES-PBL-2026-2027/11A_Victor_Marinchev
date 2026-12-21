@@ -19,6 +19,10 @@
 		ranking: null,
 		stop: null,
 		stopResults: null,
+		// The trip opened under its row: { key, line, scheduled, headsign }; its days and a failed request.
+		trip: null,
+		history: null,
+		historyError: null,
 		// Until the passenger chooses, the API decides (the type of today) and the page shows its answer.
 		dayTypeChosen: false,
 		loaded: { line: false, stop: false, ranking: false },
@@ -69,19 +73,37 @@
 		return element;
 	}
 
-	/** A cell is a string or { text, className }. */
-	function fillTable(table, headers, rows) {
-		const cell = (tag, value) => (typeof value === "string"
+	/** A cell is a string, { text, className } or a ready element. */
+	function cell(tag, value) {
+		if (value instanceof Node) {
+			return el(tag, {}, value);
+		}
+		return typeof value === "string"
 			? el(tag, { text: value })
-			: el(tag, { text: value.text, className: value.className }));
-		table.replaceChildren(
-			el("thead", {}, el("tr", {}, ...headers.map((header) => {
-				const th = cell("th", header);
-				th.scope = "col";
-				return th;
-			}))),
+			: el(tag, { text: value.text, className: value.className });
+	}
+
+	function tableHead(headers) {
+		return el("thead", {}, el("tr", {}, ...headers.map((header) => {
+			const th = cell("th", header);
+			th.scope = "col";
+			return th;
+		})));
+	}
+
+	function fillTable(table, headers, rows) {
+		table.replaceChildren(tableHead(headers),
 			el("tbody", {}, ...rows.map((cells) => el("tr", {}, ...cells.map((value) => cell("td", value))))));
 	}
+
+	/** "2026-12-21" as a local date, not UTC midnight, so the day never shifts. */
+	function formatDate(iso, options) {
+		const [year, month, day] = iso.split("-").map(Number);
+		return new Intl.DateTimeFormat(I18n.language(), options).format(new Date(year, month - 1, day));
+	}
+
+	const shortDate = (iso) => formatDate(iso, { day: "numeric", month: "short" });
+	const longDate = (iso) => formatDate(iso, { weekday: "short", day: "numeric", month: "long", year: "numeric" });
 
 	const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
@@ -439,6 +461,7 @@
 	}
 
 	function chooseStop(stop) {
+		closeTrip();
 		state.stop = stop;
 		state.stopResults = null;
 		$("stop-query").value = stop.name;
@@ -472,13 +495,29 @@
 					showMessage("stop", () => t("stop.noTrips"));
 				}
 			}
+			// An open trip stays open if the new timetable still has it; its days follow the new choices.
+			const keepTrip = data && state.trip && data.arrivals.some((arrival) => tripKey(arrival) === state.trip.key);
+			if (keepTrip) {
+				state.history = null;
+				state.historyError = null;
+				loadHistory();
+			}
+			else {
+				closeTrip();
+			}
 			renderTimetable();
 		});
 	}
 
+	/** A trip is its line and scheduled time at this stop, not a trip_id. */
+	const tripKey = (arrival) => `${arrival.line.type}/${arrival.line.number}/${arrival.scheduled}`;
+
+	const HISTORY_COLUMNS = 8;
+
 	function renderTimetable() {
 		const data = state.timetable;
 		$("stop-result").hidden = !data;
+		destroyChart("history");
 		if (!data) {
 			return;
 		}
@@ -489,25 +528,208 @@
 			t(`mode.${data.mode}`),
 			t("stop.summary", { trips: data.arrivals.length, estimated }),
 		].join(" · ");
-		fillTable($("stop-table"),
-			[t("column.line"), t("column.headsign"),
-				{ text: t("column.scheduled"), className: "number" },
-				{ text: t("column.expected"), className: "number" },
-				{ text: t("column.delay"), className: "number" },
-				{ text: t("column.observations"), className: "number" }],
-			data.arrivals.map((arrival) => {
-				const ok = arrival.status === "OK";
-				return [
-					{ text: lineName(arrival.line), className: "nowrap" },
-					arrival.headsign ?? "",
-					{ text: arrival.scheduled, className: "number" },
-					ok ? { text: arrival.expected, className: "number strong" }
-						: { text: t(`status.${arrival.status}`), className: "muted number" },
-					ok ? { text: formatDelay(arrival.delaySeconds), className: "number nowrap" }
-						: { text: "—", className: "muted number" },
-					{ text: String(arrival.observations), className: "number" },
-				];
-			}));
+
+		const headers = [t("column.line"), t("column.headsign"),
+			{ text: t("column.scheduled"), className: "number" },
+			{ text: t("column.expected"), className: "number" },
+			{ text: t("column.delay"), className: "number" },
+			t("column.basis"),
+			{ text: t("column.observations"), className: "number" },
+			{ text: "", className: "number" }];
+		const body = el("tbody");
+		// Two vehicles can share a line and time (a short and a full trip); only the first row opens.
+		let opened = false;
+		data.arrivals.forEach((arrival) => {
+			const key = tripKey(arrival);
+			const open = !opened && state.trip?.key === key;
+			opened ||= open;
+			const toggle = el("button", {
+				className: "row-toggle",
+				text: open ? "▾" : "▸",
+				attrs: { type: "button", "aria-expanded": String(open), "aria-label": t("history.open"), "data-key": key },
+			});
+			toggle.addEventListener("click", () => toggleTrip(arrival));
+			const ok = arrival.status === "OK";
+			const row = el("tr", { className: open ? "selected" : "" }, ...[
+				{ text: lineName(arrival.line), className: "nowrap" },
+				arrival.headsign ?? "",
+				{ text: arrival.scheduled, className: "number" },
+				ok ? { text: arrival.expected, className: "number strong" }
+					: { text: t(`status.${arrival.status}`), className: "muted number" },
+				ok ? { text: formatDelay(arrival.delaySeconds), className: "number nowrap" }
+					: { text: "—", className: "muted number" },
+				ok ? { text: t(`basis.${arrival.basis}`), className: arrival.basis === "HOUR" ? "muted nowrap" : "nowrap" }
+					: { text: "—", className: "muted" },
+				{ text: String(arrival.observations), className: "number" },
+				toggle,
+			].map((value) => cell("td", value)));
+			row.addEventListener("click", (event) => {
+				if (!event.target.closest("button")) {
+					toggleTrip(arrival);
+				}
+			});
+			body.append(row);
+			if (open) {
+				const panel = el("div", { className: "history", attrs: { id: "history-panel" } });
+				body.append(el("tr", { className: "history-row" },
+					el("td", { attrs: { colspan: String(HISTORY_COLUMNS) } }, panel)));
+			}
+		});
+		$("stop-table").replaceChildren(tableHead(headers), body);
+		renderHistory();
+	}
+
+	// ---- One trip at the stop, day by day ------------------------------------------------
+
+	function toggleTrip(arrival) {
+		const key = tripKey(arrival);
+		if (state.trip?.key === key) {
+			closeTrip();
+		}
+		else {
+			state.trip = { key, line: arrival.line, scheduled: arrival.scheduled, headsign: arrival.headsign };
+			state.history = null;
+			state.historyError = null;
+			loadHistory();
+		}
+		renderTimetable();
+		// The table was drawn again; keep the keyboard on the same row.
+		document.querySelector(`#stop-table button[data-key="${CSS.escape(key)}"]`)?.focus();
+	}
+
+	function closeTrip() {
+		newSignal("history");
+		state.trip = null;
+		state.history = null;
+		state.historyError = null;
+	}
+
+	/** With the day type, mode and period of the timetable shown, so that the two always agree. */
+	async function loadHistory() {
+		const data = state.timetable;
+		const trip = state.trip;
+		const signal = newSignal("history");
+		const path = `/api/stops/${encodeURIComponent(data.stop.id)}/lines/${encodeURIComponent(trip.line.type)}/`
+			+ `${encodeURIComponent(trip.line.number)}/history`;
+		const params = { time: trip.scheduled, dayType: data.dayType, mode: data.mode.toLowerCase(), from: data.from, to: data.to };
+		try {
+			const history = await getJson(path, params, signal);
+			state.history = history;
+			state.historyError = null;
+		}
+		catch (error) {
+			if (error.name === "AbortError") {
+				return;
+			}
+			if (!(error instanceof RequestError)) {
+				console.error(error);
+			}
+			state.history = null;
+			state.historyError = error;
+		}
+		renderHistory();
+	}
+
+	function renderHistory() {
+		destroyChart("history");
+		const panel = $("history-panel");
+		if (!panel || !state.trip) {
+			return;
+		}
+		const trip = state.trip;
+		const close = el("button", { className: "link-button", text: t("history.close"), attrs: { type: "button" } });
+		close.addEventListener("click", () => toggleTrip(trip));
+		const header = el("div", { className: "history-header" },
+			el("h3", { text: [trip.scheduled, lineName(trip.line), trip.headsign].filter(Boolean).join(" · ") }), close);
+		const data = state.history;
+		if (state.historyError) {
+			panel.replaceChildren(header, el("p", { className: "message error", text: errorText(state.historyError) }));
+			return;
+		}
+		if (!data) {
+			panel.replaceChildren(header, el("p", { className: "message", text: t("loading") }));
+			return;
+		}
+		const count = data.days.length;
+		if (count === 0) {
+			panel.replaceChildren(header, el("p", { className: "message", text: t("history.none") }));
+			return;
+		}
+		const summary = [t(count === 1 ? "history.days.one" : "history.days.other", { count })];
+		summary.push(data.status === "OK"
+			? `${t(`history.line.${data.mode}`)}: ${formatDelay(data.delaySeconds)}`
+			: t("history.fewDays"));
+		const subtitle = el("p", { className: "subtitle", text: summary.join(" · ") });
+
+		const canvas = el("canvas");
+		const table = el("table");
+		fillTable(table,
+			[t("column.date"), { text: t("column.arrival"), className: "number" },
+				{ text: t("column.delay"), className: "number" }],
+			data.days.map((day) => [
+				longDate(day.date),
+				{ text: day.arrival, className: "number" },
+				{ text: formatDelay(day.delaySeconds), className: "number nowrap" },
+			]));
+		panel.replaceChildren(header, subtitle, el("p", { className: "hint", text: t("history.earlyHint") }),
+			el("div", { className: "chart-box history-chart" }, canvas),
+			el("details", { className: "table-view" }, el("summary", { text: t("table.show") }),
+				el("div", { className: "table-scroll" }, table)));
+
+		applyChartTheme();
+		const datasets = [{
+			type: "bar",
+			label: t("history.day"),
+			data: data.days.map((day) => day.delaySeconds / 60),
+			backgroundColor: cssVar("--series-1"),
+			borderRadius: 4,
+			maxBarThickness: 28,
+			order: 2,
+		}];
+		if (data.status === "OK") {
+			// The estimate of the chosen mode, the same number as in the row above.
+			datasets.push({
+				type: "line",
+				label: t(`history.line.${data.mode}`),
+				data: data.days.map(() => data.delaySeconds / 60),
+				borderColor: cssVar("--text-primary"),
+				borderDash: [6, 4],
+				borderWidth: 2,
+				pointRadius: 0,
+				pointHoverRadius: 0,
+				order: 1,
+			});
+		}
+		charts.history = new Chart(canvas, {
+			type: "bar",
+			data: { labels: data.days.map((day) => shortDate(day.date)), datasets },
+			options: {
+				responsive: true,
+				maintainAspectRatio: false,
+				animation: false,
+				interaction: { mode: "index", intersect: false },
+				plugins: {
+					// One series needs no legend; with the estimate line there are two.
+					legend: { display: datasets.length > 1 },
+					tooltip: {
+						callbacks: {
+							title: (items) => longDate(data.days[items[0].dataIndex].date),
+							label: (context) => {
+								if (context.dataset.type === "line") {
+									return `${context.dataset.label}: ${formatDelay(data.delaySeconds)}`;
+								}
+								const day = data.days[context.dataIndex];
+								return `${t("column.arrival")} ${day.arrival} · ${formatDelay(day.delaySeconds)}`;
+							},
+						},
+					},
+				},
+				scales: {
+					x: { grid: { display: false }, border: { color: cssVar("--axis") } },
+					y: minutesAxis(t("chart.delayMinutes")),
+				},
+			},
+		});
 	}
 
 	// ---- Use case 4: ranking -------------------------------------------------------------

@@ -59,4 +59,15 @@ public final class RecordedFeed implements RealtimeFeed {
 		}
 		throw new IllegalStateException("The recording has no downloads");
 	}
+
+	/** @throws IllegalStateException if the recording has no downloads at all */
+	public Instant firstDownloadAt() {
+		for (Resource file : files) {
+			List<RecordedDownload> downloads = reader.read(file);
+			if (!downloads.isEmpty()) {
+				return downloads.getFirst().downloadedAt();
+			}
+		}
+		throw new IllegalStateException("The recording has no downloads");
+	}
 }

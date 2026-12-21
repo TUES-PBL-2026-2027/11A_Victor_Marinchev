@@ -64,14 +64,14 @@ in pom.xml (or the library's source code), not memory or old examples.
   the moment of arrival is known to about 15 seconds.
 - A duplicate observation (same trip, stop and service date): the first one is kept.
 - Service date: start_date from the feed, otherwise the closest by timetable.
-- Use case 2: grouped by scheduled hour 0–23.
-- Use case 3: by line + stop + hour + day type; minimum 3 observations;
-  two modes – median and percentile (90, from configuration; nearest-rank).
+- Use case 2: by scheduled hour, always 0–23 for both day types; an hour with 0–2
+  observations is NOT_ENOUGH_DATA with the count (minimum 3, as in use cases 3 and 4).
+- Use case 3: one row per active trip of the day type; the caller passes the DelayEstimator.
+  By trip = line + stop + scheduled clock time + day type (not trip_id), the first arrival
+  of each day; under 3 → by line + stop + hour + day type; under 3 there too →
+  NOT_ENOUGH_DATA. Row field `basis` TRIP/HOUR. Median or percentile (nearest-rank,
+  `latemeter.analysis.percentile` = 90).
 - Use case 4: median of the absolute delay via DelayEstimator.
-- Use case 2: always hours 0–23 for both day types; minimum 3 observations, as in use
-  cases 3 and 4; an hour with 0–2 is NOT_ENOUGH_DATA with the count.
-- Use case 3: one row per active trip of the chosen day type (scheduled + expected clock
-  time); the caller passes the DelayEstimator. Percentile: `latemeter.analysis.percentile`.
 - Use case 4: also minimum 3; lines with fewer come last with NOT_ENOUGH_DATA; ties keep
   the order of application.yml.
 - Demo: RecordedFeed reads JSON snapshots (written with latemeter.record.enabled);
@@ -81,14 +81,18 @@ in pom.xml (or the library's source code), not memory or old examples.
   (laptop asleep). Writes `recordings/` (not in Git): tracked lines only, gzip JSON lines, a new
   file every hour and every start; gtfs-<day>.zip of the tracked lines, the day changing at 04:00.
 - Demo profile (step 9): schema `latemeter_demo`; the whole recording is replayed at startup;
-  Clock fixed at the last snapshot (with a test); imports the newest saved GTFS. Demo data
-  in the repo at most ~5 MB, chosen after the recording.
+  Clock fixed at the last snapshot (with a test); imports the newest saved GTFS, with the import
+  window = the recorded days (from the day before the first), not today + 7 (with a test). Demo
+  data in the repo at most ~25 MB (several days), chosen after the recording.
 - API (step 7): query parameters are read as text by `RequestParameters`; blank = missing.
   Wrong path → 404 UNKNOWN_LINE/UNKNOWN_STOP; wrong query → 400 INVALID_PARAMETER (with the
   parameter's name) or INVALID_PERIOD. Defaults: 28 days up to today (Clock bean), at most
   366; dayType of today; mode median. StopController chooses the estimator bean by mode.
 - API format: delaySeconds whole seconds (half up), times "HH:MM:SS" as clock times
   (25:10 → 01:10:00); every answer repeats the period, day type and mode it used.
+- Trip history (step 10): `/api/stops/{id}/lines/{type}/{number}/history?time=HH:MM:SS` (clock
+  time, strict), same dayType/mode/period; days by date + the trip's estimate, no hour fallback.
+  Page: the row opens a bar chart by day (early below zero) + dashed line of the chosen mode.
 - Stop search: stops of active trips, code or part of the name, case ignored, at most 20;
   the URL uses the internal stop id.
 - The web page has a BG/EN switch: Bulgarian by default, remembered in the browser,
@@ -127,6 +131,7 @@ in pom.xml (or the library's source code), not memory or old examples.
   No session details – the code history is in Git.
 
 ## Progress
-Step 8 of 10 (web page, BG/EN, Chart.js) is done, checked with curl and headless Edge on
-port 8081. Next: 9 – demo mode + README; 10 – final review and preparation for the defence.
-Details: docs/STATUS.md
+Steps 1–8 done; 9 (demo mode + README) is done except the demo data, chosen when the
+recording ends. Step 10 (estimate by trip + a trip day by day) is done, checked on port 8081.
+Next: 11 – heat map: where along the route time is lost; 12 – final review and preparation
+for the defence. Details: docs/STATUS.md

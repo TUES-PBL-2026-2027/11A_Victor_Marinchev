@@ -8,12 +8,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import com.latemeter.data.feed.FeedStopTime;
 import com.latemeter.data.feed.FeedTrip;
 import com.latemeter.data.feed.InvalidScheduleException;
 import com.latemeter.data.feed.Schedule;
+import com.latemeter.model.DateRange;
 import com.latemeter.model.DayType;
 import com.latemeter.model.LineKey;
 import com.latemeter.model.Route;
@@ -32,11 +34,27 @@ public class ScheduleSelector {
 	private static final int MIN_SERVICE_DATES = 2;
 
 	private final Set<LineKey> trackedLines;
-	private final Clock clock;
+	private final Supplier<DateRange> window;
 
+	/** The normal import: services that run from today to 6 days ahead, checked at every import. */
 	public ScheduleSelector(Collection<LineKey> trackedLines, Clock clock) {
+		this(trackedLines, () -> {
+			LocalDate today = LocalDate.now(clock);
+			return new DateRange(today, today.plusDays(DAYS_AHEAD - 1));
+		});
+	}
+
+	/**
+	 * The demo: services that run on the recorded days. "Today + 7 days" from the end of a
+	 * recording would leave out the services of its first days.
+	 */
+	public static ScheduleSelector forDays(Collection<LineKey> trackedLines, DateRange days) {
+		return new ScheduleSelector(trackedLines, () -> days);
+	}
+
+	private ScheduleSelector(Collection<LineKey> trackedLines, Supplier<DateRange> window) {
 		this.trackedLines = Set.copyOf(trackedLines);
-		this.clock = clock;
+		this.window = window;
 	}
 
 	/** @throws InvalidScheduleException if there is nothing to import or the data is incomplete */
@@ -68,12 +86,12 @@ public class ScheduleSelector {
 	}
 
 	private Map<String, DayType> dayTypesOfRegularServices(Map<String, Set<LocalDate>> serviceDates) {
-		LocalDate today = LocalDate.now(clock);
-		LocalDate end = today.plusDays(DAYS_AHEAD);
+		DateRange days = window.get();
 		Map<String, DayType> dayTypes = new HashMap<>();
 		serviceDates.forEach((serviceId, dates) -> {
-			boolean runsSoon = dates.stream().anyMatch(date -> !date.isBefore(today) && date.isBefore(end));
-			if (runsSoon && dates.size() >= MIN_SERVICE_DATES) {
+			boolean runsInWindow = dates.stream()
+					.anyMatch(date -> !date.isBefore(days.from()) && !date.isAfter(days.to()));
+			if (runsInWindow && dates.size() >= MIN_SERVICE_DATES) {
 				dayTypes.put(serviceId, DayType.ofMajority(dates));
 			}
 		});
