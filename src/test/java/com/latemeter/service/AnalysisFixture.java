@@ -110,6 +110,10 @@ public final class AnalysisFixture {
 		return new DelayEstimate(EstimateStatus.OK, observations, delay);
 	}
 
+	public static DelayEstimate few(int observations, Duration delay) {
+		return new DelayEstimate(EstimateStatus.FEW_DATA, observations, delay);
+	}
+
 	public static DelayEstimate notEnough(int observations) {
 		return new DelayEstimate(EstimateStatus.NOT_ENOUGH_DATA, observations, null);
 	}

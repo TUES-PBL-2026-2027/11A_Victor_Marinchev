@@ -7,9 +7,9 @@ official timetable (GTFS). From the collected arrivals it gives:
 
 - **the delays of a line by hour** (0–23, weekdays and weekends);
 - **a realistic timetable for a stop**: for every trip, the scheduled time and the time to
-  expect, as the typical case (median) or a cautious one (90th percentile). The estimate comes
-  from the same trip on several days, or from its hour when the trip has fewer than 3 days; a
-  chart shows the delay of one trip day by day;
+  expect, as the typical case (median) or a cautious one (90th percentile). The estimate of a
+  trip comes only from the same trip on earlier days, one arrival per day; with 1–2 days it is
+  shown but marked as "few data". A chart shows the delay of one trip day by day;
 - **a ranking of the lines** from the most to the least punctual;
 - **a heat map of a line**: on a map of its route, how much delay it adds between each two
   neighbouring stops, by hour, so that it shows where along the route time is lost.
@@ -97,14 +97,15 @@ The reasons behind these and other decisions are in [docs/DECISIONS.md](docs/DEC
 | `GET /api/lines` | the tracked lines |
 | `GET /api/lines/{type}/{number}/statistics` | delays by hour, e.g. `/api/lines/TRAM/20/statistics` |
 | `GET /api/stops?query=...` | stops by code or part of the name, at most 20 |
-| `GET /api/stops/{id}/timetable` | realistic timetable; `dayType=WEEKDAY\|WEEKEND`, `mode=median\|percentile`; `basis` of each row: `TRIP` or `HOUR` |
+| `GET /api/stops/{id}/timetable` | realistic timetable; `dayType=WEEKDAY\|WEEKEND`, `mode=median\|percentile`; `observations` of a row are days; `status` `OK` (3+ days), `FEW_DATA` (1–2, with a value) or `NOT_ENOUGH_DATA` (none) |
 | `GET /api/stops/{id}/lines/{type}/{number}/history?time=08:30:00` | one trip at the stop day by day, with its estimate; same `dayType` and `mode` |
 | `GET /api/ranking` | lines from the most to the least punctual |
 | `GET /api/lines/{type}/{number}/segments` | heat map: one or two directions, each with its stops (with coordinates) and, for every pair of neighbouring stops, the median added delay for each hour 0–23; `dayType` as above |
 
 Every request also takes `from` and `to` (e.g. `2026-12-21`); without them the last 28 days
 are used, and without `dayType` the type of today. Delays are whole seconds, times are
-`HH:MM:SS`. An estimate needs at least 3 arrivals, otherwise it is `NOT_ENOUGH_DATA`. Errors
+`HH:MM:SS`. An estimate needs at least 3 arrivals, otherwise it is `NOT_ENOUGH_DATA`; only a
+trip of the realistic timetable (and its history) gives a value from 1–2 days, as `FEW_DATA`. Errors
 are codes, not sentences: `404 UNKNOWN_LINE`, `404 UNKNOWN_STOP`, `400 INVALID_PARAMETER`,
 `400 INVALID_PERIOD`.
 

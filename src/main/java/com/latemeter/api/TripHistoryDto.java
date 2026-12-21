@@ -13,7 +13,8 @@ import com.latemeter.service.EstimateStatus;
  * they came from the defaults.
  *
  * @param scheduled    clock time "HH:MM:SS", as in the timetable rows
- * @param observations days with an arrival; the estimate needs at least 3
+ * @param status       as in the trip's row: OK from 3 days, FEW_DATA from 1 or 2, NOT_ENOUGH_DATA without any
+ * @param observations days with an arrival
  * @param delaySeconds of the trip by the mode; null exactly when the status is NOT_ENOUGH_DATA
  * @param days         ordered by date
  */

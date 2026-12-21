@@ -98,14 +98,14 @@
 		return element;
 	}
 
-	/** A cell is a string, { text, className } or a ready element. */
+	/** A cell is a string, { text, className, children } or a ready element. */
 	function cell(tag, value) {
 		if (value instanceof Node) {
 			return el(tag, {}, value);
 		}
 		return typeof value === "string"
 			? el(tag, { text: value })
-			: el(tag, { text: value.text, className: value.className });
+			: el(tag, { text: value.text, className: value.className }, ...(value.children ?? []));
 	}
 
 	function tableHead(headers) {
@@ -538,7 +538,32 @@
 	/** A trip is its line and scheduled time at this stop, not a trip_id. */
 	const tripKey = (arrival) => `${arrival.line.type}/${arrival.line.number}/${arrival.scheduled}`;
 
-	const HISTORY_COLUMNS = 8;
+	const HISTORY_COLUMNS = 7;
+
+	/**
+	 * "HH:MM:SS" -> "HH:MM", the seconds dropped: the minute a clock shows when the vehicle
+	 * comes (12:37:40 is 12:37). The exact delay is in the next column. All scheduled times
+	 * of ЦГМ are whole minutes, so they lose nothing.
+	 */
+	const minuteText = (clockTime) => clockTime.slice(0, 5);
+
+	/** Expected time, exact delay and days; with 1–2 days the values are grey and marked. */
+	function estimateCells(arrival) {
+		const days = { text: String(arrival.observations), className: "number" };
+		if (arrival.status === "NOT_ENOUGH_DATA") {
+			return [{ text: t("stop.noData"), className: "muted number nowrap" }, { text: "—", className: "muted number" },
+				days];
+		}
+		const few = arrival.status === "FEW_DATA";
+		const tone = few ? " muted" : "";
+		return [
+			{ text: minuteText(arrival.expected), className: `number${few ? "" : " strong"}${tone}` },
+			{ text: formatDelay(arrival.delaySeconds), className: `number nowrap${tone}` },
+			few ? { text: `${days.text} `, className: "number nowrap muted",
+				children: [el("span", { className: "tag", text: t("status.FEW_DATA") })] }
+				: days,
+		];
+	}
 
 	function renderTimetable() {
 		const data = state.timetable;
@@ -548,19 +573,19 @@
 			return;
 		}
 		$("stop-title").textContent = data.stop.code ? `${data.stop.name} (${data.stop.code})` : data.stop.name;
-		const estimated = data.arrivals.filter((arrival) => arrival.status === "OK").length;
+		const estimated = data.arrivals.filter((arrival) => arrival.status !== "NOT_ENOUGH_DATA").length;
+		const few = data.arrivals.filter((arrival) => arrival.status === "FEW_DATA").length;
 		$("stop-summary").textContent = [
 			t(`dayType.${data.dayType}`),
 			t(`mode.${data.mode}`),
-			t("stop.summary", { trips: data.arrivals.length, estimated }),
+			t("stop.summary", { trips: data.arrivals.length, estimated, few }),
 		].join(" · ");
 
 		const headers = [t("column.line"), t("column.headsign"),
 			{ text: t("column.scheduled"), className: "number" },
 			{ text: t("column.expected"), className: "number" },
 			{ text: t("column.delay"), className: "number" },
-			t("column.basis"),
-			{ text: t("column.observations"), className: "number" },
+			{ text: t("column.days"), className: "number" },
 			{ text: "", className: "number" }];
 		const body = el("tbody");
 		// Two vehicles can share a line and time (a short and a full trip); only the first row opens.
@@ -575,18 +600,11 @@
 				attrs: { type: "button", "aria-expanded": String(open), "aria-label": t("history.open"), "data-key": key },
 			});
 			toggle.addEventListener("click", () => toggleTrip(arrival));
-			const ok = arrival.status === "OK";
 			const row = el("tr", { className: open ? "selected" : "" }, ...[
 				{ text: lineName(arrival.line), className: "nowrap" },
 				arrival.headsign ?? "",
-				{ text: arrival.scheduled, className: "number" },
-				ok ? { text: arrival.expected, className: "number strong" }
-					: { text: t(`status.${arrival.status}`), className: "muted number" },
-				ok ? { text: formatDelay(arrival.delaySeconds), className: "number nowrap" }
-					: { text: "—", className: "muted number" },
-				ok ? { text: t(`basis.${arrival.basis}`), className: arrival.basis === "HOUR" ? "muted nowrap" : "nowrap" }
-					: { text: "—", className: "muted" },
-				{ text: String(arrival.observations), className: "number" },
+				{ text: minuteText(arrival.scheduled), className: "number" },
+				...estimateCells(arrival),
 				toggle,
 			].map((value) => cell("td", value)));
 			row.addEventListener("click", (event) => {
@@ -666,7 +684,8 @@
 		const close = el("button", { className: "link-button", text: t("history.close"), attrs: { type: "button" } });
 		close.addEventListener("click", () => toggleTrip(trip));
 		const header = el("div", { className: "history-header" },
-			el("h3", { text: [trip.scheduled, lineName(trip.line), trip.headsign].filter(Boolean).join(" · ") }), close);
+			el("h3", { text: [minuteText(trip.scheduled), lineName(trip.line), trip.headsign].filter(Boolean).join(" · ") }),
+			close);
 		const data = state.history;
 		if (state.historyError) {
 			panel.replaceChildren(header, el("p", { className: "message error", text: errorText(state.historyError) }));
@@ -681,10 +700,15 @@
 			panel.replaceChildren(header, el("p", { className: "message", text: t("history.none") }));
 			return;
 		}
+		// With at least one day there is always an estimate, as in the row; under 3 days it is marked.
+		const estimated = data.status !== "NOT_ENOUGH_DATA";
 		const summary = [t(count === 1 ? "history.days.one" : "history.days.other", { count })];
-		summary.push(data.status === "OK"
-			? `${t(`history.line.${data.mode}`)}: ${formatDelay(data.delaySeconds)}`
-			: t("history.fewDays"));
+		if (estimated) {
+			summary.push(`${t(`history.line.${data.mode}`)}: ${formatDelay(data.delaySeconds)}`);
+		}
+		if (data.status === "FEW_DATA") {
+			summary.push(t("history.fewDays"));
+		}
 		const subtitle = el("p", { className: "subtitle", text: summary.join(" · ") });
 
 		const canvas = el("canvas");
@@ -712,7 +736,7 @@
 			maxBarThickness: 28,
 			order: 2,
 		}];
-		if (data.status === "OK") {
+		if (estimated) {
 			// The estimate of the chosen mode, the same number as in the row above.
 			datasets.push({
 				type: "line",

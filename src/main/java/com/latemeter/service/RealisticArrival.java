@@ -10,20 +10,16 @@ import com.latemeter.model.ServiceTime;
 /**
  * One trip in the realistic timetable of a stop.
  *
- * @param headsign  may be missing, as in the timetable
- * @param estimate  of the trip itself, otherwise of its line, stop, scheduled hour and day type
- * @param basis     which of the two; null exactly when the status is NOT_ENOUGH_DATA
+ * @param headsign may be missing, as in the timetable
+ * @param estimate of the trip itself only: OK from 3 days, FEW_DATA from 1 or 2, NOT_ENOUGH_DATA
+ *                 without any
  */
-public record RealisticArrival(LineKey line, String headsign, ServiceTime scheduled, DelayEstimate estimate,
-		EstimateBasis basis) {
+public record RealisticArrival(LineKey line, String headsign, ServiceTime scheduled, DelayEstimate estimate) {
 
 	public RealisticArrival {
 		Objects.requireNonNull(line, "line");
 		Objects.requireNonNull(scheduled, "scheduled");
 		Objects.requireNonNull(estimate, "estimate");
-		if ((estimate.status() == EstimateStatus.OK) != (basis != null)) {
-			throw new IllegalArgumentException("A basis must be given exactly when the status is OK");
-		}
 	}
 
 	/**

@@ -67,10 +67,11 @@ in pom.xml (or the library's source code), not memory or old examples.
 - Use case 2: by scheduled hour, always 0–23 for both day types; an hour with 0–2
   observations is NOT_ENOUGH_DATA with the count (minimum 3, as in use cases 3 and 4).
 - Use case 3: one row per active trip of the day type; the caller passes the DelayEstimator.
-  By trip = line + stop + scheduled clock time + day type (not trip_id), the first arrival
-  of each day; under 3 → by line + stop + hour + day type; under 3 there too →
-  NOT_ENOUGH_DATA. Row field `basis` TRIP/HOUR. Median or percentile (nearest-rank,
-  `latemeter.analysis.percentile` = 90).
+  Only by trip = line + stop + scheduled clock time + day type (not trip_id), the first arrival
+  of each day; no fallback to the hour (removed, no `basis`). 3+ days OK; 1–2 days FEW_DATA with
+  the value (grey + "few data" tag on the page); none → NOT_ENOUGH_DATA ("no data"). Median or
+  percentile (nearest-rank, `latemeter.analysis.percentile` = 90). Page: expected time without
+  seconds (truncated: the minute on the clock), exact delay and number of days next to it.
 - Use case 4: median of the absolute delay via DelayEstimator; minimum 3, lines with fewer
   come last with NOT_ENOUGH_DATA; ties keep the order of application.yml.
 - Recording (step 9): flag `latemeter.record.enabled` (default false), not a profile. With it the
@@ -88,7 +89,7 @@ in pom.xml (or the library's source code), not memory or old examples.
 - API format: delaySeconds whole seconds (half up), times "HH:MM:SS" as clock times
   (25:10 → 01:10:00); every answer repeats the period, day type and mode it used.
 - Trip history (step 10): `/api/stops/{id}/lines/{type}/{number}/history?time=HH:MM:SS` (clock
-  time, strict), same dayType/mode/period; days by date + the trip's estimate, no hour fallback.
+  time, strict), same dayType/mode/period; days by date + the trip's estimate, as in its row.
   Page: the row opens a bar chart by day (early below zero) + dashed line of the chosen mode.
 - Heat map (step 11): `/api/lines/{type}/{number}/segments`, both directions × 24 hours. Added delay =
   delay at N − delay at the previous stop of the same trip and day; neighbours only (a skipped stop
@@ -136,5 +137,6 @@ in pom.xml (or the library's source code), not memory or old examples.
 ## Progress
 Steps 1–8 done; 9 (demo mode + README) is done except the demo data, chosen when the
 recording ends. Steps 10 (estimate by trip + a trip day by day) and 11 (heat map of a line)
-are done, checked on port 8081. Next: 12 – final review and preparation for the defence.
+are done, checked on port 8081; the realistic timetable is now by trip only (FEW_DATA for 1–2
+days). Next: 12 – final review and preparation for the defence.
 Details: docs/STATUS.md

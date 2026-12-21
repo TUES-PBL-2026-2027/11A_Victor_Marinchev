@@ -551,3 +551,40 @@ Check on port 8081 in a temporary schema (dropped afterwards), demo mode with th
 - **`HeatMapLegendTest`** fixes the agreed limits and checks that the legend, the styles and both
   languages name the limits that app.js draws. It fails when one limit in app.js is changed alone
   (checked).
+
+## 2026-12-21 – Realistic timetable: by trip only
+- **The fallback to the hour is removed: a trip is estimated only from its own arrivals at the
+  stop** (line + stop + scheduled clock time + day type, one arrival per day), and the field `basis`
+  (TRIP/HOUR) is gone from the API. This replaces the fallback of step 10. Reasons: a row is read as
+  "when does *this* trip come", but the hour value came from other trips, which can differ by
+  minutes within one hour (at stop 1806, in the check below: trolleybus 5 at 12:36 +6:18, at 12:46
+  +4:41, at 12:56 +1:21). On the collected data (8080, one weekday so far) the old version showed
+  156 rows of stop 1806 "by hour" and none by trip, so every value on the page was borrowed from
+  other trips. One basis is also simpler to explain, and the row and its chart now always show the
+  same number. Rejected: keeping the hour as a fallback; a fallback to the neighbouring trips.
+- **1–2 days give a value with the status `FEW_DATA`; 3 days or more `OK`; no day
+  `NOT_ENOUGH_DATA`.** The page shows `FEW_DATA` in grey with a "few data" tag, and
+  `NOT_ENOUGH_DATA` as "no data". Rejected: hiding the value under 3 days, which would leave most of
+  the timetable empty for weeks; leaving the decision to the page by the number of days, which
+  would put the limit 3 in JavaScript too. `FEW_DATA` is a new value of the shared `EstimateStatus`,
+  but only the realistic timetable and the trip history give it (`DelayEstimate.allowingFew`); the
+  other use cases still have no value under 3 (`DelayEstimate.of`). The history of a trip follows
+  its row: with 1–2 days it also has `FEW_DATA` and the dashed line.
+- **The page shows the expected time without seconds, as the minute a clock shows when the vehicle
+  comes (12:37:40 → 12:37), and the exact delay ("+1:20 мин") and the number of days next to it.**
+  Rejected: rounding to the nearest minute, which would show 12:38 when the vehicle is there at
+  12:37:40, a time the passenger's clock has not reached yet. The API still gives the expected time
+  to the second. All 78,931 scheduled times of ЦГМ are whole minutes, so the scheduled time loses
+  nothing without its ":00".
+
+Check on port 8081 in a temporary schema (dropped afterwards), demo mode with the recording of
+21 December, a synthetic copy moved to 22 December and one of 15:00–19:00 moved to 23 December (only
+to get rows with 2 and 3 days; never used as demo data), next to the running collector:
+
+| Question | Result |
+|---|---|
+| Replay | 4523 downloads, 49,669 arrivals, 0 unknown trips |
+| Stop 1806, weekday | 270 trips: 62 OK (3 days), 58 FEW_DATA (2 days), 150 no data; no `basis` field |
+| Only 21 December | 120 FEW_DATA with 1 day, 150 no data |
+| History of trolleybus 5 | 12:36: FEW_DATA, 2 days, +6:18 as the row; 14:56: OK, 3 days, +8:41 |
+| Page (headless Edge) | grey values with the tag, "no data", 14:56 → 15:04 (+8:41); BG and EN, cautious mode; 375 px without page scroll |

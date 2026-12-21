@@ -1,6 +1,5 @@
 package com.latemeter.service;
 
-import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Comparator;
@@ -52,9 +51,9 @@ public class RealisticScheduleService {
 
 	/**
 	 * The rows are the active trips of the day type, ordered by scheduled time. A row is
-	 * estimated from its own trip (line, stop, scheduled clock time, day type) on every day of
-	 * the period; with fewer than 3 days, from its line, stop, scheduled hour and day type.
-	 * Observations of trips that are no longer in the timetable count too.
+	 * estimated only from its own trip (line, stop, scheduled clock time, day type), one arrival
+	 * per day of the period: OK from 3 days, FEW_DATA from 1 or 2. Observations of trips that are
+	 * no longer in the timetable count too.
 	 */
 	public List<RealisticArrival> timetable(int stopId, DayType dayType, DateRange period,
 			DelayEstimator estimator) {
@@ -62,34 +61,23 @@ public class RealisticScheduleService {
 		if (visits.isEmpty()) {
 			return List.of();
 		}
-		List<Seen> seen = observed(stopId, dayType, period);
-		Map<TripKey, List<ArrivalObservation>> byTrip = firstArrivalPerDay(seen);
-		Map<HourKey, List<Duration>> byHour = seen.stream()
-				.collect(Collectors.groupingBy(Seen::hour,
-						Collectors.mapping(s -> s.observation().delay(), Collectors.toList())));
-		Map<TripKey, DelayEstimate> tripEstimates = new HashMap<>();
-		Map<HourKey, DelayEstimate> hourEstimates = new HashMap<>();
+		Map<TripKey, List<ArrivalObservation>> byTrip = firstArrivalPerDay(observed(stopId, dayType, period));
+		Map<TripKey, DelayEstimate> estimates = new HashMap<>();
 		return visits.stream()
 				.map(visit -> {
 					LineKey line = visit.route().lineKey();
 					ServiceTime scheduled = visit.stopTime().scheduledArrival();
-					DelayEstimate ofTrip = tripEstimates.computeIfAbsent(new TripKey(line, scheduled.clockTime()),
-							key -> DelayEstimate.of(delays(byTrip.getOrDefault(key, List.of())), MINIMUM_OBSERVATIONS,
-									estimator));
-					if (ofTrip.status() == EstimateStatus.OK) {
-						return new RealisticArrival(line, visit.trip().headsign(), scheduled, ofTrip, EstimateBasis.TRIP);
-					}
-					DelayEstimate ofHour = hourEstimates.computeIfAbsent(new HourKey(line, scheduled.clockHour()),
-							key -> DelayEstimate.of(byHour.getOrDefault(key, List.of()), MINIMUM_OBSERVATIONS, estimator));
-					EstimateBasis basis = ofHour.status() == EstimateStatus.OK ? EstimateBasis.HOUR : null;
-					return new RealisticArrival(line, visit.trip().headsign(), scheduled, ofHour, basis);
+					DelayEstimate estimate = estimates.computeIfAbsent(new TripKey(line, scheduled.clockTime()),
+							key -> estimate(byTrip.getOrDefault(key, List.of()), estimator));
+					return new RealisticArrival(line, visit.trip().headsign(), scheduled, estimate);
 				})
 				.toList();
 	}
 
 	/**
 	 * One trip at the stop, day by day, for the chart of the page. The trip is found by its
-	 * line and scheduled clock time, so its days under older trip ids are included.
+	 * line and scheduled clock time, so its days under older trip ids are included. Its
+	 * estimate is the one of its row in the timetable.
 	 *
 	 * @param time the scheduled time on the clock: a trip at 25:10 is 01:10
 	 */
@@ -97,24 +85,22 @@ public class RealisticScheduleService {
 			DelayEstimator estimator) {
 		List<ArrivalObservation> days = firstArrivalPerDay(observed(stopId, dayType, period))
 				.getOrDefault(new TripKey(line, time), List.of());
-		return new TripHistory(days, DelayEstimate.of(delays(days), MINIMUM_OBSERVATIONS, estimator));
+		return new TripHistory(days, estimate(days, estimator));
+	}
+
+	private static DelayEstimate estimate(List<ArrivalObservation> days, DelayEstimator estimator) {
+		return DelayEstimate.allowingFew(days.stream().map(ArrivalObservation::delay).toList(), MINIMUM_OBSERVATIONS,
+				estimator);
 	}
 
 	/** The stop and the day type are the same for every key here. */
 	private record TripKey(LineKey line, LocalTime clockTime) {
 	}
 
-	private record HourKey(LineKey line, int hour) {
-	}
-
 	private record Seen(LineKey line, ArrivalObservation observation) {
 
 		TripKey trip() {
 			return new TripKey(line, observation.scheduledArrival().clockTime());
-		}
-
-		HourKey hour() {
-			return new HourKey(line, observation.scheduledArrival().clockHour());
 		}
 	}
 
@@ -133,10 +119,6 @@ public class RealisticScheduleService {
 		Map<TripKey, List<ArrivalObservation>> result = new HashMap<>();
 		first.forEach((key, byDate) -> result.put(key, List.copyOf(byDate.values())));
 		return result;
-	}
-
-	private static List<Duration> delays(List<ArrivalObservation> found) {
-		return found.stream().map(ArrivalObservation::delay).toList();
 	}
 
 	private List<Seen> observed(int stopId, DayType dayType, DateRange period) {

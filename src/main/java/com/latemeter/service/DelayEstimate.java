@@ -19,8 +19,8 @@ public record DelayEstimate(EstimateStatus status, int observations, Duration de
 		if (observations < 0) {
 			throw new IllegalArgumentException("Observations cannot be negative, but was " + observations);
 		}
-		if ((status == EstimateStatus.OK) != (delay != null)) {
-			throw new IllegalArgumentException("A delay must be given exactly when the status is OK");
+		if ((status == EstimateStatus.NOT_ENOUGH_DATA) != (delay == null)) {
+			throw new IllegalArgumentException("A delay must be given exactly when the status is not NOT_ENOUGH_DATA");
 		}
 	}
 
@@ -30,5 +30,17 @@ public record DelayEstimate(EstimateStatus status, int observations, Duration de
 			return new DelayEstimate(EstimateStatus.NOT_ENOUGH_DATA, delays.size(), null);
 		}
 		return new DelayEstimate(EstimateStatus.OK, delays.size(), estimator.estimate(delays));
+	}
+
+	/**
+	 * A value from any number of delays but zero; below the minimum it is FEW_DATA, so that the
+	 * page can show it as uncertain instead of hiding it.
+	 */
+	static DelayEstimate allowingFew(List<Duration> delays, int minimumObservations, DelayEstimator estimator) {
+		if (delays.isEmpty()) {
+			return new DelayEstimate(EstimateStatus.NOT_ENOUGH_DATA, 0, null);
+		}
+		EstimateStatus status = delays.size() < minimumObservations ? EstimateStatus.FEW_DATA : EstimateStatus.OK;
+		return new DelayEstimate(status, delays.size(), estimator.estimate(delays));
 	}
 }

@@ -1,5 +1,5 @@
 # LateMeter – status
-Last updated: 2026-12-21, after step 11
+Last updated: 2026-12-21, after step 11 and the realistic timetable by trip only
 
 The program keeps the official timetable of nine lines up to date in its database.
 It also records when the vehicles of these lines reach their stops, and it can compute
@@ -17,8 +17,10 @@ While the program runs, `http://localhost:8080` shows four tabs. "Line by hour" 
 typical delay of a chosen line for every hour of the day, weekdays and weekends as two lines;
 an hour with too few arrivals is left as a gap, and pointing at it shows how many there were.
 "Realistic timetable" finds a stop by its code or part of its name while you type and lists
-every trip with its scheduled time, the time to expect, the delay and what the estimate is based
-on ("by trip" or "by hour"); a switch chooses the typical or the cautious (90%) estimate.
+every trip with its scheduled time, the time to expect (to the minute), the exact delay in
+minutes and seconds, and on how many days the trip was seen; a trip seen on only 1 or 2 days is
+grey and marked "few data", and one never seen says "no data". A switch chooses the typical or
+the cautious (90%) estimate.
 Choosing a row opens a chart of that trip at that stop day by day: a bar per day, below zero
 when it came early, and a dashed line of the estimate. "Ranking" shows the lines from the most to the least
 punctual as a bar chart and a table, with the lines without enough data listed separately.
@@ -58,12 +60,14 @@ typical value from one or two arrivals would be misleading. Try it with
 For a chosen stop, day type and period, the program lists every trip with its scheduled
 time and the time it can be expected. The passenger chooses how careful the estimate is:
 the typical case (the median) or "on time in 9 out of 10 cases" (the 90th percentile, set
-in `application.yml`). The estimate of a trip comes from the same trip (the same line at the
-same scheduled time) on at least 3 days, one arrival per day, even if ЦГМ has given the trip a
-new number in a new timetable. With fewer days, it comes from all arrivals of the line at that
-stop in the same hour, and the page says so; with fewer than 3 there too, the trip is marked as
-"not enough data". Try it with `./mvnw test`. With one day of data, about half of the trips at a
-busy stop already have an estimate by hour; estimates by trip need three days of the same day type.
+in `application.yml`). The estimate of a trip comes only from the same trip (the same line at
+the same scheduled time), one arrival per day, even if ЦГМ has given the trip a new number in a
+new timetable; other trips of the same hour never count. From 3 days the estimate is normal;
+from 1 or 2 days it is still given, but marked as "few data"; a trip never seen has "no data".
+The expected time is shown without its seconds, as the minute on the clock when the vehicle
+comes (12:37:40 is 12:37), with the exact delay next to it. Try it with `./mvnw test`. With one
+day of data, about half of the trips at a busy stop already have a value, all marked "few data";
+normal estimates need three days of the same day type.
 
 ### Ranking of the lines
 For a chosen period, the program orders the tracked lines from the most to the least

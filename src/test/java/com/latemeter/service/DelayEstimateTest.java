@@ -1,5 +1,6 @@
 package com.latemeter.service;
 
+import static com.latemeter.service.AnalysisFixture.few;
 import static com.latemeter.service.AnalysisFixture.min;
 import static com.latemeter.service.AnalysisFixture.notEnough;
 import static com.latemeter.service.AnalysisFixture.ok;
@@ -26,11 +27,21 @@ class DelayEstimateTest {
 	void noDelaysAreNeverPassedToTheEstimator() {
 		// The estimators reject an empty list; a minimum of 0 must not reach them.
 		assertEquals(notEnough(0), DelayEstimate.of(List.of(), 0, median));
+		assertEquals(notEnough(0), DelayEstimate.allowingFew(List.of(), 0, median));
+	}
+
+	@Test
+	void allowingFewGivesAValueBelowTheMinimumMarkedAsFewData() {
+		assertEquals(notEnough(0), DelayEstimate.allowingFew(List.of(), 3, median));
+		assertEquals(few(1, min(5)), DelayEstimate.allowingFew(List.of(min(5)), 3, median));
+		assertEquals(few(2, min(2)), DelayEstimate.allowingFew(List.of(min(1), min(3)), 3, median));
+		assertEquals(ok(3, min(3)), DelayEstimate.allowingFew(List.of(min(1), min(3), min(9)), 3, median));
 	}
 
 	@Test
 	void statusAndDelayMustAgree() {
 		assertThrows(IllegalArgumentException.class, () -> new DelayEstimate(EstimateStatus.OK, 3, null));
+		assertThrows(IllegalArgumentException.class, () -> new DelayEstimate(EstimateStatus.FEW_DATA, 1, null));
 		assertThrows(IllegalArgumentException.class,
 				() -> new DelayEstimate(EstimateStatus.NOT_ENOUGH_DATA, 1, min(1)));
 		assertThrows(IllegalArgumentException.class, () -> new DelayEstimate(EstimateStatus.OK, -1, min(1)));

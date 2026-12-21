@@ -412,6 +412,16 @@ th {
 	color: var(--text-secondary);
 }
 
+/* "Few data" next to the number of days: the grey alone would not say why. */
+.tag {
+	display: inline-block;
+	padding: 0 6px;
+	border: 1px solid var(--border);
+	border-radius: 999px;
+	font-size: 0.8rem;
+	color: var(--text-secondary);
+}
+
 /* ---- One trip day by day, opened under its row ---- */
 
 .timetable tbody tr:not(.history-row) {

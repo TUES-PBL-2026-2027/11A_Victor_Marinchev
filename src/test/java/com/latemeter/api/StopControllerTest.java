@@ -22,7 +22,6 @@ import com.latemeter.model.Stop;
 import com.latemeter.model.Trip;
 import com.latemeter.model.VehicleType;
 import com.latemeter.service.AnalysisFixture;
-import com.latemeter.service.EstimateBasis;
 import com.latemeter.service.EstimateStatus;
 import com.latemeter.service.RealisticScheduleService;
 import com.latemeter.service.StopService;
@@ -70,11 +69,9 @@ class StopControllerTest {
 		assertEquals(MON, dto.from());
 		assertEquals(SUN, dto.to());
 		assertEquals(List.of(
-				new TimetableRowDto(TRAM_5_DTO, "Център", "08:05:00", "08:07:00", EstimateStatus.OK,
-						EstimateBasis.TRIP, 3, 120L),
+				new TimetableRowDto(TRAM_5_DTO, "Център", "08:05:00", "08:07:00", EstimateStatus.OK, 3, 120L),
 				// 25:10:00 in the timetable is 01:10 on the clock; it stays last, as the last trip of the day.
-				new TimetableRowDto(TRAM_5_DTO, "Център", "01:10:00", null, EstimateStatus.NOT_ENOUGH_DATA, null, 0,
-						null)),
+				new TimetableRowDto(TRAM_5_DTO, "Център", "01:10:00", null, EstimateStatus.NOT_ENOUGH_DATA, 0, null)),
 				dto.arrivals());
 	}
 
@@ -103,8 +100,9 @@ class StopControllerTest {
 		assertEquals(WED, weekday.to());
 		assertEquals(120L, weekday.arrivals().get(0).delaySeconds());
 		assertEquals(DayType.WEEKEND, weekend.dayType());
-		assertEquals(List.of(new TimetableRowDto(TRAM_5_DTO, "Център", "08:30:00", null,
-				EstimateStatus.NOT_ENOUGH_DATA, null, 1, null)), weekend.arrivals());
+		// One day: a value, but marked as few data.
+		assertEquals(List.of(new TimetableRowDto(TRAM_5_DTO, "Център", "08:30:00", "08:31:00",
+				EstimateStatus.FEW_DATA, 1, 60L)), weekend.arrivals());
 	}
 
 	@Test
@@ -152,9 +150,9 @@ class StopControllerTest {
 		assertEquals(EstimateMode.MEDIAN, weekend.mode());
 		assertEquals(LocalDate.of(2026, 11, 23), weekend.from());
 		assertEquals(SUN, weekend.to());
-		assertEquals(EstimateStatus.NOT_ENOUGH_DATA, weekend.status());
+		assertEquals(EstimateStatus.FEW_DATA, weekend.status());
 		assertEquals(1, weekend.observations());
-		assertEquals(null, weekend.delaySeconds());
+		assertEquals(60L, weekend.delaySeconds());
 		assertEquals(List.of(new TripHistoryDto.Day(SAT, "08:31:00", 60)), weekend.days());
 	}
 
