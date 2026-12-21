@@ -1,5 +1,6 @@
 # LateMeter – status
-Last updated: 2026-12-21, after step 11 and the realistic timetable by trip only
+Last updated: 2026-12-21, after step 11, the realistic timetable by trip only, and trips and
+days next to the observations
 
 The program keeps the official timetable of nine lines up to date in its database.
 It also records when the vehicles of these lines reach their stops, and it can compute
@@ -15,7 +16,9 @@ Before the first run, copy `.env.example` to `.env` and set a password.
 ### Web page
 While the program runs, `http://localhost:8080` shows four tabs. "Line by hour" draws the
 typical delay of a chosen line for every hour of the day, weekdays and weekends as two lines;
-an hour with too few arrivals is left as a gap, and pointing at it shows how many there were.
+an hour with too few arrivals is left as a gap, and pointing at an hour shows how many arrivals
+there were and from how many trips and days (192 arrivals can be only 13 trips on one day).
+Each tab says in a sentence or two what its number means.
 "Realistic timetable" finds a stop by its code or part of its name while you type and lists
 every trip with its scheduled time, the time to expect (to the minute), the exact delay in
 minutes and seconds, and on how many days the trip was seen; a trip seen on only 1 or 2 days is
@@ -42,7 +45,8 @@ realistic timetable (`/stops/204/timetable?mode=percentile`), one trip of it day
 heat map of a line (`/lines/TRAM/20/segments`).
 Without dates, the last 28 days are used; without a day type, the type of today. Delays
 come as whole seconds and times as "HH:MM:SS", and every value says whether there was
-enough data and how many arrivals it is based on. A wrong request gets a short code such
+enough data and how many arrivals it is based on; the line statistics, the ranking and the
+heat map also say from how many trips and days. A wrong request gets a short code such
 as UNKNOWN_STOP, which the page translates. Try it with
 `./mvnw spring-boot:run`, then open `http://localhost:8080/api/ranking` in a browser.
 For 19 December, the API gives the same numbers as the check after step 6.
@@ -52,7 +56,8 @@ For a chosen line and period, the program gives the typical delay (the median) a
 number of arrivals for every hour of the day, 0 to 23, separately for weekdays and
 weekends. A night trip at 01:10 counts in hour 1, together with the other trips of its
 own day. An hour with fewer than 3 arrivals is marked as "not enough data", because a
-typical value from one or two arrivals would be misleading. Try it with
+typical value from one or two arrivals would be misleading. Every hour also says from how many
+trips and days its arrivals come, because one late trip is counted at each of its stops. Try it with
 `./mvnw test`. On the data of 19 December, tram 20 was late by between 41 seconds and
 1.5 minutes in most hours of the afternoon.
 
@@ -72,7 +77,9 @@ normal estimates need three days of the same day type.
 ### Ranking of the lines
 For a chosen period, the program orders the tracked lines from the most to the least
 punctual, by the typical delay without its sign, so that early and late arrivals do not
-cancel each other out. Lines with fewer than 3 arrivals are listed last. Try it with
+cancel each other out. It is one number for all hours, so it is smaller than the worst hour
+of the line. Lines with fewer than 3 arrivals are listed last; the table also shows the number
+of trips and days. Try it with
 `./mvnw test`, or over the web API. On 19 December trolleybus 6 was the most punctual (typically 1 minute
 14 seconds off) and bus 604 the least (4 minutes 40 seconds).
 
@@ -160,7 +167,7 @@ marked inactive instead of deleted, so the history is kept. Try it against the
 real database with `docker compose up -d`, then `./mvnw verify -Pit`.
 
 ### Automated tests
-`./mvnw test` runs 268 tests in a few seconds, without a database or internet
+`./mvnw test` runs 273 tests in a few seconds, without a database or internet
 access once the libraries are downloaded. They also check that the Bulgarian and the
 English texts of the page have the same entries, that every code the API can return
 has a translation, that every file the page loads is part of the program, each library

@@ -35,8 +35,9 @@ public class LineRankingService {
 	public List<RankedLine> rank(DateRange period) {
 		List<RankedLine> ranked = new ArrayList<>();
 		for (LineKey line : trackedLines) {
-			ranked.add(new RankedLine(line,
-					DelayEstimate.of(absoluteDelays(line, period), MINIMUM_OBSERVATIONS, estimator)));
+			List<ArrivalObservation> found = observations.findByLine(line, period.from(), period.to());
+			ranked.add(new RankedLine(line, DelayEstimate.of(absoluteDelays(found), MINIMUM_OBSERVATIONS, estimator),
+					Coverage.of(found)));
 		}
 		// List.sort is stable, which keeps ties in the configured order. A null delay is NOT_ENOUGH_DATA.
 		ranked.sort(Comparator.comparing((RankedLine r) -> r.absoluteDelay().delay(),
@@ -45,8 +46,8 @@ public class LineRankingService {
 	}
 
 	/** Without the sign, so that early and late arrivals do not cancel each other out. */
-	private List<Duration> absoluteDelays(LineKey line, DateRange period) {
-		return observations.findByLine(line, period.from(), period.to()).stream()
+	private static List<Duration> absoluteDelays(List<ArrivalObservation> found) {
+		return found.stream()
 				.map(ArrivalObservation::delay)
 				.map(Duration::abs)
 				.toList();

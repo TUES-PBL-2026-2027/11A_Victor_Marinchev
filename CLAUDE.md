@@ -74,6 +74,9 @@ in pom.xml (or the library's source code), not memory or old examples.
   seconds (truncated: the minute on the clock), exact delay and number of days next to it.
 - Use case 4: median of the absolute delay via DelayEstimator; minimum 3, lines with fewer
   come last with NOT_ENOUGH_DATA; ties keep the order of application.yml.
+- Use cases 2, 4 and the heat map also give `trips` (trip_id + service date) and `days` (a
+  `Coverage` next to the estimate); the minimum still counts observations. Page: "192 наблюдения ·
+  13 курса · 1 ден", trips left out when equal to the observations. Each tab: a 1–2 sentence hint.
 - Recording (step 9): flag `latemeter.record.enabled` (default false), not a profile. With it the
   collection also records, from the same download of each round. May stop and start at any time
   (laptop asleep). Writes `recordings/` (not in Git): tracked lines only, gzip JSON lines, a new
@@ -138,5 +141,5 @@ in pom.xml (or the library's source code), not memory or old examples.
 Steps 1–8 done; 9 (demo mode + README) is done except the demo data, chosen when the
 recording ends. Steps 10 (estimate by trip + a trip day by day) and 11 (heat map of a line)
 are done, checked on port 8081; the realistic timetable is now by trip only (FEW_DATA for 1–2
-days). Next: 12 – final review and preparation for the defence.
+days), and the statistics show trips and days. Next: 12 – final review and preparation for the defence.
 Details: docs/STATUS.md

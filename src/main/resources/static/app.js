@@ -73,12 +73,30 @@
 	const formatDelay = (seconds) => t("unit.minutes", { value: clock(seconds) });
 	const formatDeviation = (seconds) => t("unit.minutes", { value: clock(seconds, false) });
 	const observations = (count) => t(count === 1 ? "observations.one" : "observations.other", { count });
+	const tripsText = (count) => t(count === 1 ? "trips.one" : "trips.other", { count });
+	const daysText = (count) => t(count === 1 ? "days.one" : "days.other", { count });
+
+	/**
+	 * "192 observations · 13 trips · 1 day": one late trip counts at every stop, so the trips
+	 * and days say how much the observations are worth. The trips are left out when they are
+	 * the observations, as on the map, where a trip gives one value per segment.
+	 */
+	function basisText(item) {
+		const parts = [observations(item.observations)];
+		if (item.observations > 0) {
+			if (item.trips !== item.observations) {
+				parts.push(tripsText(item.trips));
+			}
+			parts.push(daysText(item.days));
+		}
+		return parts.join(" · ");
+	}
 	const lineName = (line) => `${t(`vehicle.${line.type}`)} ${line.number}`;
 	const pad = (number) => String(number).padStart(2, "0");
 
 	function estimateText(item, format) {
 		const value = item.status === "OK" ? format(item.delaySeconds) : t(`status.${item.status}`);
-		return `${value} (${observations(item.observations)})`;
+		return `${value} (${basisText(item)})`;
 	}
 
 	// ---- DOM helpers -------------------------------------------------------------------
@@ -846,21 +864,26 @@
 			});
 			fillTable($("ranking-table"),
 				[{ text: t("column.rank"), className: "number" }, t("column.line"),
-					{ text: t("column.deviation"), className: "number" },
-					{ text: t("column.observations"), className: "number" }],
+					{ text: t("column.deviation"), className: "number" }, ...countHeaders()],
 				ranked.map((entry, index) => [
 					{ text: String(index + 1), className: "number" },
 					lineName(entry.line),
 					{ text: formatDeviation(entry.delaySeconds), className: "number" },
-					{ text: String(entry.observations), className: "number" },
+					...countCells(entry),
 				]));
 		}
 
 		$("ranking-not-enough").hidden = notEnough.length === 0;
 		fillTable($("ranking-not-enough-table"),
-			[t("column.line"), { text: t("column.observations"), className: "number" }],
-			notEnough.map((entry) => [lineName(entry.line), { text: String(entry.observations), className: "number" }]));
+			[t("column.line"), ...countHeaders()],
+			notEnough.map((entry) => [lineName(entry.line), ...countCells(entry)]));
 	}
+
+	const countHeaders = () => ["column.observations", "column.trips", "column.days"]
+		.map((key) => ({ text: t(key), className: "number" }));
+
+	const countCells = (entry) => [entry.observations, entry.trips, entry.days]
+		.map((count) => ({ text: String(count), className: "number" }));
 
 	// ---- Heat map: where along the route the line loses time ----------------------------
 
@@ -1016,7 +1039,7 @@
 		].join(" · ");
 		fillTable($("map-table"),
 			[{ text: t("column.rank"), className: "number" }, t("column.segment"), t("column.added"),
-				{ text: t("column.observations"), className: "number" }],
+				{ text: t("column.observations"), className: "number" }, { text: t("column.days"), className: "number" }],
 			pieces.map((piece, index) => {
 				const ok = piece.estimate.status === "OK";
 				const swatch = el("span", { className: `heat-swatch ${heatClass(piece.estimate)}` });
@@ -1026,6 +1049,7 @@
 					el("span", { className: ok ? "swatched" : "swatched muted" }, swatch,
 						el("span", { text: ok ? formatDelay(piece.estimate.delaySeconds) : t(`status.${piece.estimate.status}`) })),
 					{ text: String(piece.estimate.observations), className: "number" },
+					{ text: String(piece.estimate.days), className: "number" },
 				];
 			}));
 	}

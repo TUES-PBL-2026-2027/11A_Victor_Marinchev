@@ -588,3 +588,34 @@ to get rows with 2 and 3 days; never used as demo data), next to the running col
 | Only 21 December | 120 FEW_DATA with 1 day, 150 no data |
 | History of trolleybus 5 | 12:36: FEW_DATA, 2 days, +6:18 as the row; 14:56: OK, 3 days, +8:41 |
 | Page (headless Edge) | grey values with the tag, "no data", 14:56 → 15:04 (+8:41); BG and EN, cautious mode; 375 px without page scroll |
+
+## 2026-12-21 – Trips and days next to the observations; shorter explanations on the page
+- **The line statistics, the ranking and the heat map also give `trips` and `days` for every
+  value:** a trip is one run, a trip_id on one service date; a day is a service date. Reason: one
+  late trip gives an observation at each of its stops, so the observations are not independent.
+  Bus 305 at 18:00 on weekdays had 192 observations, but they came from 13 trips on one day (the
+  check of 21 December), which is much less than "192" suggests. Rejected: counting trips by
+  their scheduled time, as in the realistic timetable, which would count the same trip on
+  five days as one; and changing the minimum, which stays 3 observations, as agreed.
+- **The counts are a `Coverage` next to the `DelayEstimate`, not part of it.** The estimate is
+  computed from delays only, and the realistic timetable needs no coverage (there every
+  observation is one day of one trip).
+- **The page writes "192 observations · 13 trips · 1 day"; the trips are left out when they equal
+  the observations.** On the heat map a trip gives one added delay per segment, so the two numbers
+  are always the same there and only the days are shown (also as a column of its table). The
+  ranking table has the columns Observations, Trips and Days.
+- **Each of the four tabs explains in one or two sentences what its number is,** for someone who
+  sees the page for the first time: the line by hour counts every stop; the realistic timetable is
+  the trip's own arrivals; the ranking is one number for the whole period and all hours, so it is
+  smaller than the worst hour; the map compares the same trip on the same day, not the delay built
+  up so far. The detail about skipped stops left the map text; it stays in this file and the README.
+
+Check on port 8081 in a temporary schema (dropped afterwards), demo mode with the recording of
+21 December only, next to the running collector:
+
+| Question | Result |
+|---|---|
+| Bus 305, weekday, 18:00 | +25:34, 192 observations, 13 trips, 1 day; the same as the check in the database |
+| Ranking | bus 305 last: 10:33, 1410 observations, 66 trips, 1 day |
+| Heat map | trips = observations in every cell of bus 305 |
+| Page (headless Edge) | texts in BG and EN, the counts in the table and the tooltip; 375 px without page scroll; no script errors |

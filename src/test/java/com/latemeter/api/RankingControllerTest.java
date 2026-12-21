@@ -54,10 +54,10 @@ class RankingControllerTest {
 		assertEquals(MON, dto.from());
 		assertEquals(SUN, dto.to());
 		assertEquals(List.of(
-				new RankingDto.Entry(new LineDto("604", VehicleType.BUS), EstimateStatus.OK, 3, 60L),
-				new RankingDto.Entry(new LineDto("5", VehicleType.TRAM), EstimateStatus.OK, 3, 120L),
-				new RankingDto.Entry(new LineDto("5", VehicleType.TROLLEYBUS), EstimateStatus.NOT_ENOUGH_DATA, 0,
-						null)),
+				new RankingDto.Entry(new LineDto("604", VehicleType.BUS), EstimateStatus.OK, 3, 3, 3, 60L),
+				new RankingDto.Entry(new LineDto("5", VehicleType.TRAM), EstimateStatus.OK, 3, 3, 3, 120L),
+				new RankingDto.Entry(new LineDto("5", VehicleType.TROLLEYBUS), EstimateStatus.NOT_ENOUGH_DATA, 0, 0,
+						0, null)),
 				dto.lines());
 	}
 

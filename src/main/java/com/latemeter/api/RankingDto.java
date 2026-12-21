@@ -13,12 +13,18 @@ import com.latemeter.service.RankedLine;
  */
 public record RankingDto(LocalDate from, LocalDate to, List<Entry> lines) {
 
-	/** @param delaySeconds the median of the delays without their sign; null with NOT_ENOUGH_DATA */
-	public record Entry(LineDto line, EstimateStatus status, int observations, Long delaySeconds) {
+	/**
+	 * @param trips        trip runs (one trip on one service date) the observations come from
+	 * @param days         service dates the observations come from
+	 * @param delaySeconds the median of the delays without their sign; null with NOT_ENOUGH_DATA
+	 */
+	public record Entry(LineDto line, EstimateStatus status, int observations, int trips, int days,
+			Long delaySeconds) {
 
 		static Entry of(RankedLine ranked) {
 			return new Entry(LineDto.of(ranked.line()), ranked.absoluteDelay().status(),
-					ranked.absoluteDelay().observations(), Formats.seconds(ranked.absoluteDelay().delay()));
+					ranked.absoluteDelay().observations(), ranked.coverage().trips(), ranked.coverage().days(),
+					Formats.seconds(ranked.absoluteDelay().delay()));
 		}
 	}
 }

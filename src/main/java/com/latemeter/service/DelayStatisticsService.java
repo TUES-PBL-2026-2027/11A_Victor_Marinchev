@@ -42,20 +42,23 @@ public class DelayStatisticsService {
 		Map<Integer, DayType> dayTypes = dayTypesOfTrips(found);
 
 		// The day type of the trip, not of the date: 25:10 on a Friday stays WEEKDAY, in hour 1.
-		Map<DayType, Map<Integer, List<Duration>>> delays = found.stream()
+		Map<DayType, Map<Integer, List<ArrivalObservation>>> grouped = found.stream()
 				.collect(Collectors.groupingBy(o -> dayTypes.get(o.tripId()),
-						Collectors.groupingBy(o -> o.scheduledArrival().clockHour(),
-								Collectors.mapping(ArrivalObservation::delay, Collectors.toList()))));
+						Collectors.groupingBy(o -> o.scheduledArrival().clockHour())));
 
 		Map<DayType, List<HourlyDelay>> byDayType = new EnumMap<>(DayType.class);
 		for (DayType dayType : DayType.values()) {
-			Map<Integer, List<Duration>> byHour = delays.getOrDefault(dayType, Map.of());
+			Map<Integer, List<ArrivalObservation>> byHour = grouped.getOrDefault(dayType, Map.of());
 			byDayType.put(dayType, IntStream.range(0, HOURS)
-					.mapToObj(hour -> new HourlyDelay(hour,
-							DelayEstimate.of(byHour.getOrDefault(hour, List.of()), MINIMUM_OBSERVATIONS, estimator)))
+					.mapToObj(hour -> hourly(hour, byHour.getOrDefault(hour, List.of())))
 					.toList());
 		}
 		return new LineStatistics(line, byDayType);
+	}
+
+	private HourlyDelay hourly(int hour, List<ArrivalObservation> inHour) {
+		List<Duration> delays = inHour.stream().map(ArrivalObservation::delay).toList();
+		return new HourlyDelay(hour, DelayEstimate.of(delays, MINIMUM_OBSERVATIONS, estimator), Coverage.of(inHour));
 	}
 
 	private Map<Integer, DayType> dayTypesOfTrips(List<ArrivalObservation> found) {

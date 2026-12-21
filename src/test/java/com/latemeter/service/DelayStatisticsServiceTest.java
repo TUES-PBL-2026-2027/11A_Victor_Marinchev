@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 
 import com.latemeter.model.DateRange;
 import com.latemeter.model.DayType;
+import com.latemeter.model.Stop;
 import com.latemeter.model.Trip;
 import com.latemeter.service.estimation.MedianDelayEstimator;
 
@@ -51,6 +52,26 @@ class DelayStatisticsServiceTest {
 		// Hour 8: 1, 2, 5 -> median 2:00. Hour 9: -1, 2, 3, 6 -> median (2 + 3) / 2 = 2:30.
 		assertEquals(ok(3, min(2)), weekday.get(8).estimate());
 		assertEquals(ok(4, min(2.5)), weekday.get(9).estimate());
+		// Hour 8: two trips on Monday and one on Tuesday; hour 9: one trip on four days.
+		assertEquals(new Coverage(3, 2), weekday.get(8).coverage());
+		assertEquals(new Coverage(4, 4), weekday.get(9).coverage());
+	}
+
+	@Test
+	void oneTripAtManyStopsIsManyObservationsButOneTripOnOneDay() {
+		Stop a = f.stop("A");
+		Stop b = f.stop("B");
+		Stop c = f.stop("C");
+		Trip trip = f.trip(TRAM_5, DayType.WEEKDAY, List.of(a, b, c), "08:10:00", "08:20:00", "08:30:00");
+		f.arrived(trip, 1, MON, "08:20:00");
+		f.arrived(trip, 2, MON, "08:31:00");
+		f.arrived(trip, 3, MON, "08:42:00");
+
+		HourlyDelay hour = service.lineStatistics(TRAM_5, WEEK).hours(DayType.WEEKDAY).get(8);
+
+		// Enough observations for the minimum, but all from one late trip.
+		assertEquals(ok(3, min(11)), hour.estimate());
+		assertEquals(new Coverage(1, 1), hour.coverage());
 	}
 
 	@Test
@@ -176,7 +197,8 @@ class DelayStatisticsServiceTest {
 		LineStatistics statistics = service.lineStatistics(TRAM_5, new DateRange(SAT.plusDays(7), SUN.plusDays(7)));
 
 		for (DayType dayType : DayType.values()) {
-			assertTrue(statistics.hours(dayType).stream().allMatch(h -> h.estimate().equals(notEnough(0))));
+			assertTrue(statistics.hours(dayType).stream()
+					.allMatch(h -> h.estimate().equals(notEnough(0)) && h.coverage().equals(Coverage.NONE)));
 		}
 	}
 

@@ -68,7 +68,7 @@ public class SegmentDelayService {
 		Map<Integer, Stop> stopsById = stops
 				.findByIds(variants.stream().flatMap(v -> v.stopIds().stream()).collect(Collectors.toSet())).stream()
 				.collect(Collectors.toMap(Stop::id, Function.identity()));
-		Map<SegmentKey, Map<Integer, List<Duration>>> added = addedDelays(line, dayType, period);
+		Map<SegmentKey, Map<Integer, List<Added>>> added = addedDelays(line, dayType, period);
 		List<RouteDirection> directions = variants.stream()
 				.map(variant -> direction(variant, stopsById, added))
 				.toList();
@@ -91,6 +91,10 @@ public class SegmentDelayService {
 	}
 
 	private record Seen(int tripId, int stopSequence, LocalDate serviceDate) {
+	}
+
+	/** The added delay of one trip run, with its arrival at the end of the segment. */
+	private record Added(Duration delay, ArrivalObservation arrival) {
 	}
 
 	/**
@@ -130,7 +134,7 @@ public class SegmentDelayService {
 	 *
 	 * @return the added delays by segment and by scheduled hour of arrival at its end
 	 */
-	private Map<SegmentKey, Map<Integer, List<Duration>>> addedDelays(LineKey line, DayType dayType,
+	private Map<SegmentKey, Map<Integer, List<Added>>> addedDelays(LineKey line, DayType dayType,
 			DateRange period) {
 		List<ArrivalObservation> found = observations.findByLine(line, period.from(), period.to());
 		if (found.isEmpty()) {
@@ -162,7 +166,7 @@ public class SegmentDelayService {
 				.collect(Collectors.toMap(o -> new Seen(o.tripId(), o.stopSequence(), o.serviceDate()),
 						Function.identity()));
 
-		Map<SegmentKey, Map<Integer, List<Duration>>> result = new HashMap<>();
+		Map<SegmentKey, Map<Integer, List<Added>>> result = new HashMap<>();
 		for (ArrivalObservation arrival : seen.values()) {
 			TripStop at = new TripStop(arrival.tripId(), arrival.stopSequence());
 			StopTime before = previousOf.get(at);
@@ -176,25 +180,30 @@ public class SegmentDelayService {
 			SegmentKey segment = new SegmentKey(before.stopId(), stopTimeAt.get(at).stopId());
 			result.computeIfAbsent(segment, key -> new HashMap<>())
 					.computeIfAbsent(arrival.scheduledArrival().clockHour(), hour -> new ArrayList<>())
-					.add(arrival.delay().minus(atBefore.delay()));
+					.add(new Added(arrival.delay().minus(atBefore.delay()), arrival));
 		}
 		return result;
 	}
 
 	private RouteDirection direction(Variant variant, Map<Integer, Stop> stopsById,
-			Map<SegmentKey, Map<Integer, List<Duration>>> added) {
+			Map<SegmentKey, Map<Integer, List<Added>>> added) {
 		List<Integer> ids = variant.stopIds();
 		List<SegmentDelay> segments = IntStream.range(1, ids.size())
 				.mapToObj(i -> {
-					Map<Integer, List<Duration>> byHour = added
+					Map<Integer, List<Added>> byHour = added
 							.getOrDefault(new SegmentKey(ids.get(i - 1), ids.get(i)), Map.of());
 					List<HourlyDelay> hours = IntStream.range(0, HOURS)
-							.mapToObj(hour -> new HourlyDelay(hour,
-									DelayEstimate.of(byHour.getOrDefault(hour, List.of()), MINIMUM_OBSERVATIONS, estimator)))
+							.mapToObj(hour -> hourly(hour, byHour.getOrDefault(hour, List.of())))
 							.toList();
 					return new SegmentDelay(stopsById.get(ids.get(i - 1)), stopsById.get(ids.get(i)), hours);
 				})
 				.toList();
 		return new RouteDirection(variant.trips(), ids.stream().map(stopsById::get).toList(), segments);
+	}
+
+	private HourlyDelay hourly(int hour, List<Added> inHour) {
+		List<Duration> delays = inHour.stream().map(Added::delay).toList();
+		return new HourlyDelay(hour, DelayEstimate.of(delays, MINIMUM_OBSERVATIONS, estimator),
+				Coverage.of(inHour.stream().map(Added::arrival).toList()));
 	}
 }

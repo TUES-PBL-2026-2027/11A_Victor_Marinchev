@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import com.latemeter.model.DateRange;
 import com.latemeter.model.DayType;
 import com.latemeter.model.LineKey;
+import com.latemeter.model.Stop;
 import com.latemeter.model.Trip;
 import com.latemeter.service.estimation.MedianDelayEstimator;
 
@@ -49,10 +50,10 @@ class LineRankingServiceTest {
 
 		// Tram 5: 1, 2, 4 -> 2. Trolleybus 5: 1, 3, 3, 10 -> (3 + 3) / 2 = 3.
 		assertEquals(List.of(
-				new RankedLine(TRAM_5, ok(3, min(2))),
-				new RankedLine(TROLLEYBUS_5, ok(4, min(3))),
-				new RankedLine(TRAM_11, notEnough(0)),
-				new RankedLine(BUS_604, notEnough(2))), ranking);
+				new RankedLine(TRAM_5, ok(3, min(2)), new Coverage(3, 3)),
+				new RankedLine(TROLLEYBUS_5, ok(4, min(3)), new Coverage(4, 4)),
+				new RankedLine(TRAM_11, notEnough(0), Coverage.NONE),
+				new RankedLine(BUS_604, notEnough(2), new Coverage(2, 2))), ranking);
 	}
 
 	@Test
@@ -73,8 +74,27 @@ class LineRankingServiceTest {
 		// With the sign the median of tram 5 would be 0, and it would come first.
 		// Without it: 0, 5, 5, 5, 5 -> 5.
 		assertEquals(List.of(
-				new RankedLine(TRAM_11, ok(3, min(2))),
-				new RankedLine(TRAM_5, ok(5, min(5)))), ranking);
+				new RankedLine(TRAM_11, ok(3, min(2)), new Coverage(3, 3)),
+				new RankedLine(TRAM_5, ok(5, min(5)), new Coverage(5, 5))), ranking);
+	}
+
+	@Test
+	void coverageCountsTripRunsAndDaysNotObservations() {
+		Stop a = f.stop("A");
+		Stop b = f.stop("B");
+		Trip first = f.trip(TRAM_5, DayType.WEEKDAY, List.of(a, b), "08:00:00", "08:05:00");
+		Trip second = f.trip(TRAM_5, DayType.WEEKDAY, List.of(a, b), "08:10:00", "08:15:00");
+		f.arrived(first, 1, MON, "08:01:00");
+		f.arrived(first, 2, MON, "08:06:00");
+		f.arrived(second, 1, MON, "08:11:00");
+		f.arrived(second, 2, MON, "08:16:00");
+		f.arrived(first, 1, TUE, "08:01:00");
+
+		RankedLine tram = service(TRAM_5).rank(WEEK).getFirst();
+
+		// Five observations, from three runs (first on Monday and Tuesday, second on Monday) on two days.
+		assertEquals(ok(5, min(1)), tram.absoluteDelay());
+		assertEquals(new Coverage(3, 2), tram.coverage());
 	}
 
 	@Test
@@ -99,8 +119,8 @@ class LineRankingServiceTest {
 		f.arrived(tram, WED, "08:01:00");
 		f.arrived(tram, MON.minusDays(1), "08:30:00"); // the Sunday before
 
-		assertEquals(List.of(new RankedLine(TRAM_5, ok(3, min(1)))), service(TRAM_5).rank(WEEK));
-		assertEquals(List.of(new RankedLine(TRAM_5, notEnough(0))),
+		assertEquals(List.of(new RankedLine(TRAM_5, ok(3, min(1)), new Coverage(3, 3))), service(TRAM_5).rank(WEEK));
+		assertEquals(List.of(new RankedLine(TRAM_5, notEnough(0), Coverage.NONE)),
 				service(TRAM_5).rank(new DateRange(SAT.plusDays(7), SUN.plusDays(7))));
 	}
 

@@ -51,6 +51,8 @@ class SegmentDelayServiceTest {
 		assertEquals(ok(3, min(2)), hour(route, 0, 8));
 		assertEquals(ok(3, min(0)), hour(route, 1, 8));
 		assertEquals(notEnough(0), hour(route, 0, 9));
+		// One trip on three days: each run gives one added delay per segment.
+		assertEquals(new Coverage(3, 3), route.segments().get(0).hours().get(8).coverage());
 	}
 
 	@Test
@@ -65,7 +67,7 @@ class SegmentDelayServiceTest {
 		for (SegmentDelay segment : route.segments()) {
 			assertEquals(24, segment.hours().size());
 			for (int hour = 0; hour < 24; hour++) {
-				assertEquals(new HourlyDelay(hour, notEnough(0)), segment.hours().get(hour));
+				assertEquals(new HourlyDelay(hour, notEnough(0), Coverage.NONE), segment.hours().get(hour));
 			}
 		}
 	}

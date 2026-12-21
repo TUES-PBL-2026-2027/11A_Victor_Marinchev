@@ -73,12 +73,13 @@ class LineControllerTest {
 				dto.dayTypes().stream().map(LineStatisticsDto.DayTypeHours::dayType).toList());
 		List<HourlyDelayDto> weekday = dto.dayTypes().get(0).hours();
 		assertEquals(24, weekday.size());
-		assertEquals(new HourlyDelayDto(8, EstimateStatus.OK, 3, 120L), weekday.get(8));
-		assertEquals(new HourlyDelayDto(9, EstimateStatus.NOT_ENOUGH_DATA, 1, null), weekday.get(9));
-		assertEquals(new HourlyDelayDto(0, EstimateStatus.NOT_ENOUGH_DATA, 0, null), weekday.get(0));
+		// One trip on three days: 3 observations, 3 trip runs, 3 days.
+		assertEquals(new HourlyDelayDto(8, EstimateStatus.OK, 3, 3, 3, 120L), weekday.get(8));
+		assertEquals(new HourlyDelayDto(9, EstimateStatus.NOT_ENOUGH_DATA, 1, 1, 1, null), weekday.get(9));
+		assertEquals(new HourlyDelayDto(0, EstimateStatus.NOT_ENOUGH_DATA, 0, 0, 0, null), weekday.get(0));
 		List<HourlyDelayDto> weekend = dto.dayTypes().get(1).hours();
 		assertEquals(24, weekend.size());
-		assertEquals(new HourlyDelayDto(23, EstimateStatus.NOT_ENOUGH_DATA, 0, null), weekend.get(23));
+		assertEquals(new HourlyDelayDto(23, EstimateStatus.NOT_ENOUGH_DATA, 0, 0, 0, null), weekend.get(23));
 	}
 
 	@Test
@@ -92,7 +93,7 @@ class LineControllerTest {
 		assertEquals(SUN, recent.to());
 		assertEquals(3, recent.dayTypes().get(0).hours().get(8).observations());
 		assertEquals(LocalDate.of(2026, 12, 16), later.from());
-		assertEquals(new HourlyDelayDto(8, EstimateStatus.NOT_ENOUGH_DATA, 1, null),
+		assertEquals(new HourlyDelayDto(8, EstimateStatus.NOT_ENOUGH_DATA, 1, 1, 1, null),
 				later.dayTypes().get(0).hours().get(8));
 	}
 
@@ -138,8 +139,8 @@ class LineControllerTest {
 		assertEquals(List.of(a.id(), b.id()), List.of(segment.fromStopId(), segment.toStopId()));
 		assertEquals(24, segment.hours().size());
 		// 60, 60, 90 -> median 60 s.
-		assertEquals(new HourlyDelayDto(8, EstimateStatus.OK, 3, 60L), segment.hours().get(8));
-		assertEquals(new HourlyDelayDto(9, EstimateStatus.NOT_ENOUGH_DATA, 0, null), segment.hours().get(9));
+		assertEquals(new HourlyDelayDto(8, EstimateStatus.OK, 3, 3, 3, 60L), segment.hours().get(8));
+		assertEquals(new HourlyDelayDto(9, EstimateStatus.NOT_ENOUGH_DATA, 0, 0, 0, null), segment.hours().get(9));
 	}
 
 	@Test
