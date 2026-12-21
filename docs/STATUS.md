@@ -1,15 +1,29 @@
 # LateMeter – status
-Last updated: 2026-12-21, after step 7
+Last updated: 2026-12-21, after step 8
 
 The program keeps the official timetable of nine lines up to date in its database.
 It also records when the vehicles of these lines reach their stops, and it can compute
 three things from these records: the delays of a line by hour, a realistic timetable for
-a stop, and a ranking of the lines. They can be requested over HTTP as JSON; there is no
-web page for them yet.
+a stop, and a ranking of the lines. A web page in Bulgarian and English shows them with
+charts and tables; they can also be requested over HTTP as JSON.
 
 Before the first run, copy `.env.example` to `.env` and set a password.
 
 ## Working
+
+### Web page
+While the program runs, `http://localhost:8080` shows three tabs. "Line by hour" draws the
+typical delay of a chosen line for every hour of the day, weekdays and weekends as two lines;
+an hour with too few arrivals is left as a gap, and pointing at it shows how many there were.
+"Realistic timetable" finds a stop by its code or part of its name while you type and lists
+every trip with its scheduled time, the time to expect and the delay; a switch chooses the
+typical or the cautious (90%) estimate. "Ranking" shows the lines from the most to the least
+punctual as a bar chart and a table, with the lines without enough data listed separately.
+One period at the top applies to all three tabs; empty means the last 28 days. A БГ/EN switch
+changes the language and is remembered; stop names stay as ЦГМ publishes them. The page works
+without internet (the charts library is part of the program), reads well on a phone, follows
+the light or dark theme of the system, and credits the data source at the bottom. Try it with
+`./mvnw spring-boot:run`, then open `http://localhost:8080`.
 
 ### Web API
 While the program runs, the three features and two helpers answer at `http://localhost:8080/api`:
@@ -19,7 +33,7 @@ realistic timetable (`/stops/204/timetable?mode=percentile`) and the ranking (`/
 Without dates, the last 28 days are used; without a day type, the type of today. Delays
 come as whole seconds and times as "HH:MM:SS", and every value says whether there was
 enough data and how many arrivals it is based on. A wrong request gets a short code such
-as UNKNOWN_STOP, which the future page will translate. Try it with
+as UNKNOWN_STOP, which the page translates. Try it with
 `./mvnw spring-boot:run`, then open `http://localhost:8080/api/ranking` in a browser.
 For 19 December, the API gives the same numbers as the check after step 6.
 
@@ -91,8 +105,10 @@ marked inactive instead of deleted, so the history is kept. Try it against the
 real database with `docker compose up -d`, then `./mvnw verify -Pit`.
 
 ### Automated tests
-`./mvnw test` runs 176 tests in a few seconds, without a database or internet
-access once the libraries are downloaded. `./mvnw verify -Pit` also runs 19
+`./mvnw test` runs 185 tests in a few seconds, without a database or internet
+access once the libraries are downloaded. They also check that the Bulgarian and the
+English texts of the page have the same entries and that every code the API can return
+has a translation. `./mvnw verify -Pit` also runs 19
 integration tests against PostgreSQL, in a separate schema, so collected data is
 not touched.
 
@@ -102,8 +118,6 @@ and pull request. The results are in the Actions tab of the repository. The
 integration tests run only locally, to keep CI fast and simple.
 
 ## Not yet implemented
-- Web page with charts (step 8)
-- Bulgarian and English interface (step 8)
 - Demo mode with recorded data, without internet (step 9)
 - README with instructions, architecture diagram and design patterns (step 9)
 - Final review and preparation for the defence (step 10)

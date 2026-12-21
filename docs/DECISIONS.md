@@ -297,3 +297,42 @@ Check on the running application (port 8081), with the data of 19–21 December:
 | Stop 1806, WEEKEND, 19 Dec | 169 rows, 81 OK; trolleybus 5 at 13:03: median 114 s, percentile 217 s, as in step 6 |
 | Ranking, 19 Dec | trolleybus 6 first (75 s), bus 604 last (280 s), as in step 6 |
 | Errors | 404 UNKNOWN_LINE, UNKNOWN_STOP; 400 INVALID_PARAMETER with the name, INVALID_PERIOD |
+
+## 2026-12-21 – Step 8: web page
+- **Static files in `src/main/resources/static`, plain JavaScript, served by Spring Boot.**
+  Rejected: a framework, npm or a build step. Reason: three views do not need them, and the
+  page must run from the same JAR without internet. The page is a client of the API only.
+- **Chart.js 4.6.3 (the latest 4.x, MIT) is a local copy in `static/vendor`, with its license.**
+  The file is taken unchanged from the npm package, whose hash was checked against the registry.
+- **One period for all three tabs, above the tabs.** Rejected: a period in each tab. Reason:
+  one filter above everything it applies to; switching tabs then compares the same days.
+- **The page sends only what the user has chosen and then shows what the API used.** Empty date
+  fields and an untouched day type are left out; the answer fills them in. Reason: the defaults
+  (28 days, today's day type) stay in one place, the API.
+- **An hour with NOT_ENOUGH_DATA is null in the chart, so the line has a gap.** Chart.js leaves
+  null points out of its tooltip, so a small plugin of ours picks the hour under the pointer and
+  the page shows its own tooltip with both day types and their counts.
+- **Every chart has a table: the line chart under "Show as a table", the ranking below the chart.**
+  Reason: a value must not be readable only by hovering, which a phone cannot do.
+- **The ranking shows the deviation without a sign ("1:15 мин"); everything else is signed
+  ("+1:54 мин").** Reason: the ranking is the median of the absolute delay.
+- **"90%" is written in the dictionaries; a test compares it with
+  `latemeter.analysis.percentile`.** Rejected: a new API field for it. Reason: the static page
+  cannot read the configuration, and the label is needed before the first answer.
+- **i18n.js keeps one `"key": "value"` per line; `PageTranslationsTest` reads it as text.**
+  Rejected: running the file in a JavaScript engine. Reason: Java 21 has none built in, and a
+  dependency only for this test is not worth it. The test fails on any line it cannot read.
+- **The two series use slots 1 and 2 of a colour-blind-checked palette, by day type, not by
+  position; the dark theme follows the system.**
+- **The tab is in the address (`#line`, `#stop`, `#ranking`).** Reason: a reload or a link keeps it.
+
+Check on the running application (port 8081) in headless Edge, with the data of 19–21 December:
+
+| Question | Result |
+|---|---|
+| Page and its files | 200; the served files are the same as the sources |
+| Stop 1806, weekend | 169 trips, 81 with an estimate; trolleybus 5 at 13:03: 13:04:54, +1:54 мин, as in step 7 |
+| Bus 604 by hour | weekend 12–22 drawn; weekday only 9 (one point); hour 5 tooltip: both "not enough data (0)" |
+| Language | EN remembered after a reload; `lang` and the title change too |
+| Errors | INVALID_PERIOD and an offline network translated in both languages |
+| Phone (375 px) | no horizontal scrolling of the page; all three tabs visible |

@@ -87,6 +87,10 @@ in pom.xml (or the library's source code), not memory or old examples.
 - The web page has a BG/EN switch: Bulgarian by default, remembered in the browser,
   two dictionaries in the static page (step 8). The API returns data and error codes
   (e.g. NOT_ENOUGH_DATA), never sentences (steps 6–7). Stop names are not translated.
+- Web page (step 8): static files in `static/`, plain JS, no npm/build; Chart.js 4.x local in
+  `static/vendor` with its license. One period for all tabs; blank fields are left out and the
+  answer fills them in. API data only via textContent. Delay "+1:54 мин"; ranking unsigned.
+  i18n.js: one `"key": "value"` per line, checked by PageTranslationsTest (also "90%" vs config).
 
 ## Tests
 - `./mvnw test` – unit tests, no database (also in CI).
@@ -116,6 +120,6 @@ in pom.xml (or the library's source code), not memory or old examples.
   No session details – the code history is in Git.
 
 ## Progress
-Step 7 of 10 (REST API for use cases 2–4) is done, checked with curl on port 8081.
-Next: 8 – web page (BG/EN, Chart.js); 9 – demo mode + README; 10 – final review and
-preparation for the defence. Details: docs/STATUS.md
+Step 8 of 10 (web page, BG/EN, Chart.js) is done, checked with curl and headless Edge on
+port 8081. Next: 9 – demo mode + README; 10 – final review and preparation for the defence.
+Details: docs/STATUS.md

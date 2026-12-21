@@ -1,0 +1,213 @@
+"use strict";
+
+// The two dictionaries must have the same keys; PageTranslationsTest checks it, and that
+// every code the API can return has a translation. Keep one "key": "value" per line, so
+// that the test can read this file without a JavaScript engine.
+// Stop names and headsigns come from ЦГМ and are never translated.
+const TRANSLATIONS = {
+	bg: {
+		"page.title": "LateMeter – закъснения на градския транспорт в София",
+		"header.tagline": "Колко закъсняват трамваите, тролейбусите и автобусите в София – по реални данни",
+		"language.label": "Език",
+		"tabs.label": "Раздели",
+		"tab.line": "Линия по часове",
+		"tab.stop": "Реалистично разписание",
+		"tab.ranking": "Класация",
+		"period.label": "Период",
+		"period.from": "От",
+		"period.to": "До",
+		"period.hint": "Без дати: последните 28 дни.",
+		"loading": "Зареждане…",
+		"line.label": "Линия",
+		"line.title": "Типично закъснение по час",
+		"line.subtitle": "Медиана на закъснението по час по разписание. Празно място: по-малко от 3 наблюдения.",
+		"line.noData": "За този период няма достатъчно данни за нито един час.",
+		"chart.scheduledHour": "Час по разписание",
+		"chart.delayMinutes": "Закъснение, минути",
+		"chart.deviationMinutes": "Отклонение, минути",
+		"table.show": "Покажи като таблица",
+		"table.hour": "Час",
+		"stop.search": "Спирка",
+		"stop.searchPlaceholder": "Код или част от името, напр. 1806",
+		"stop.searching": "Търсене…",
+		"stop.noResults": "Няма намерени спирки.",
+		"stop.prompt": "Потърсете спирка по код или име и я изберете от списъка.",
+		"stop.dayType": "Тип ден",
+		"stop.mode": "Оценка",
+		"stop.summary": "Курсове: {trips}, с оценка: {estimated}",
+		"stop.noTrips": "На тази спирка няма курсове за избрания тип ден.",
+		"mode.MEDIAN": "Типично",
+		"mode.PERCENTILE": "Предпазливо (90%)",
+		"mode.hint": "Типично: медианата на закъсненията. Предпазливо: закъснение, което не е надвишено в 90% от случаите.",
+		"column.rank": "№",
+		"column.line": "Линия",
+		"column.headsign": "Посока",
+		"column.scheduled": "По разписание",
+		"column.expected": "Очаквано",
+		"column.delay": "Закъснение",
+		"column.deviation": "Типично отклонение",
+		"column.observations": "Наблюдения",
+		"ranking.title": "Класация по точност",
+		"ranking.subtitle": "Медиана на отклонението от разписанието, независимо дали е закъснение или избързване. Най-точните линии са първи.",
+		"ranking.none": "За този период няма линия с достатъчно данни.",
+		"ranking.notEnoughTitle": "Недостатъчно данни (под 3 наблюдения)",
+		"status.OK": "Достатъчно данни",
+		"status.NOT_ENOUGH_DATA": "Недостатъчно данни",
+		"dayType.WEEKDAY": "Делник",
+		"dayType.WEEKEND": "Почивен ден",
+		"vehicle.BUS": "Автобус",
+		"vehicle.TROLLEYBUS": "Тролейбус",
+		"vehicle.TRAM": "Трамвай",
+		"vehicle.METRO": "Метро",
+		"unit.minutes": "{value} мин",
+		"observations.one": "{count} наблюдение",
+		"observations.other": "{count} наблюдения",
+		"error.UNKNOWN_LINE": "Няма такава линия.",
+		"error.UNKNOWN_STOP": "Няма такава спирка.",
+		"error.INVALID_PARAMETER": "Невалидна стойност: {parameter}.",
+		"error.INVALID_PERIOD": "Невалиден период: началото не може да е след края, а периодът е най-много 366 дни.",
+		"error.NETWORK": "Няма връзка със сървъра. Проверете връзката и опитайте отново.",
+		"error.UNEXPECTED": "Неочаквана грешка на сървъра.",
+		"parameter.from": "начална дата",
+		"parameter.to": "крайна дата",
+		"parameter.dayType": "тип ден",
+		"parameter.mode": "оценка",
+		"parameter.query": "търсене на спирка",
+		"footer.data": "Данни: Център за градска мобилност (ЦГМ),",
+		"footer.limits": "Първата и последната спирка на курса не се измерват; моментът на пристигане е известен с точност около 15 секунди.",
+		"footer.charts": "Графики: Chart.js, лиценз",
+	},
+	en: {
+		"page.title": "LateMeter – Sofia public transport delays",
+		"header.tagline": "How late Sofia's trams, trolleybuses and buses really are – from real data",
+		"language.label": "Language",
+		"tabs.label": "Sections",
+		"tab.line": "Line by hour",
+		"tab.stop": "Realistic timetable",
+		"tab.ranking": "Ranking",
+		"period.label": "Period",
+		"period.from": "From",
+		"period.to": "To",
+		"period.hint": "Without dates: the last 28 days.",
+		"loading": "Loading…",
+		"line.label": "Line",
+		"line.title": "Typical delay by hour",
+		"line.subtitle": "Median delay by scheduled hour. A gap: fewer than 3 observations.",
+		"line.noData": "Not enough data for any hour in this period.",
+		"chart.scheduledHour": "Scheduled hour",
+		"chart.delayMinutes": "Delay, minutes",
+		"chart.deviationMinutes": "Deviation, minutes",
+		"table.show": "Show as a table",
+		"table.hour": "Hour",
+		"stop.search": "Stop",
+		"stop.searchPlaceholder": "Code or part of the name, e.g. 1806",
+		"stop.searching": "Searching…",
+		"stop.noResults": "No stops found.",
+		"stop.prompt": "Search for a stop by code or name and choose it from the list.",
+		"stop.dayType": "Day type",
+		"stop.mode": "Estimate",
+		"stop.summary": "Trips: {trips}, with an estimate: {estimated}",
+		"stop.noTrips": "No trips at this stop for the chosen day type.",
+		"mode.MEDIAN": "Typical",
+		"mode.PERCENTILE": "Cautious (90%)",
+		"mode.hint": "Typical: the median delay. Cautious: a delay that is not exceeded in 90% of cases.",
+		"column.rank": "#",
+		"column.line": "Line",
+		"column.headsign": "Direction",
+		"column.scheduled": "Scheduled",
+		"column.expected": "Expected",
+		"column.delay": "Delay",
+		"column.deviation": "Typical deviation",
+		"column.observations": "Observations",
+		"ranking.title": "Punctuality ranking",
+		"ranking.subtitle": "Median deviation from the timetable, whether late or early. The most punctual lines come first.",
+		"ranking.none": "No line has enough data for this period.",
+		"ranking.notEnoughTitle": "Not enough data (fewer than 3 observations)",
+		"status.OK": "Enough data",
+		"status.NOT_ENOUGH_DATA": "Not enough data",
+		"dayType.WEEKDAY": "Weekday",
+		"dayType.WEEKEND": "Weekend",
+		"vehicle.BUS": "Bus",
+		"vehicle.TROLLEYBUS": "Trolleybus",
+		"vehicle.TRAM": "Tram",
+		"vehicle.METRO": "Metro",
+		"unit.minutes": "{value} min",
+		"observations.one": "{count} observation",
+		"observations.other": "{count} observations",
+		"error.UNKNOWN_LINE": "No such line.",
+		"error.UNKNOWN_STOP": "No such stop.",
+		"error.INVALID_PARAMETER": "Invalid value: {parameter}.",
+		"error.INVALID_PERIOD": "Invalid period: the start cannot be after the end, and the period is at most 366 days.",
+		"error.NETWORK": "Cannot reach the server. Check the connection and try again.",
+		"error.UNEXPECTED": "Unexpected server error.",
+		"parameter.from": "start date",
+		"parameter.to": "end date",
+		"parameter.dayType": "day type",
+		"parameter.mode": "estimate",
+		"parameter.query": "stop search",
+		"footer.data": "Data: Sofia Urban Mobility Centre (ЦГМ),",
+		"footer.limits": "The first and the last stop of a trip are not measured; the moment of arrival is known to about 15 seconds.",
+		"footer.charts": "Charts: Chart.js, license",
+	},
+};
+
+const I18n = (() => {
+	const STORAGE_KEY = "latemeter.language";
+	const DEFAULT_LANGUAGE = "bg";
+	let language = readStoredLanguage();
+
+	// localStorage can be missing or blocked (private mode); the page then just forgets.
+	function readStoredLanguage() {
+		try {
+			const stored = localStorage.getItem(STORAGE_KEY);
+			return stored in TRANSLATIONS ? stored : DEFAULT_LANGUAGE;
+		}
+		catch {
+			return DEFAULT_LANGUAGE;
+		}
+	}
+
+	function setLanguage(value) {
+		language = value in TRANSLATIONS ? value : DEFAULT_LANGUAGE;
+		try {
+			localStorage.setItem(STORAGE_KEY, language);
+		}
+		catch {
+			// Not remembered, still switched.
+		}
+		apply();
+	}
+
+	/** A missing key shows the key itself, so the mistake is visible on the page. */
+	function t(key, values = {}) {
+		const text = TRANSLATIONS[language][key];
+		if (text === undefined) {
+			console.warn("Missing translation:", language, key);
+			return key;
+		}
+		return text.replace(/\{(\w+)\}/g, (match, name) => (name in values ? String(values[name]) : match));
+	}
+
+	/** Static texts: data-i18n sets textContent, never innerHTML. */
+	function apply(root = document) {
+		document.documentElement.lang = language;
+		document.title = t("page.title");
+		root.querySelectorAll("[data-i18n]").forEach((element) => {
+			element.textContent = t(element.dataset.i18n);
+		});
+		root.querySelectorAll("[data-i18n-placeholder]").forEach((element) => {
+			element.placeholder = t(element.dataset.i18nPlaceholder);
+		});
+		root.querySelectorAll("[data-i18n-aria-label]").forEach((element) => {
+			element.setAttribute("aria-label", t(element.dataset.i18nAriaLabel));
+		});
+	}
+
+	return {
+		t,
+		has: (key) => key in TRANSLATIONS[language],
+		apply,
+		setLanguage,
+		language: () => language,
+	};
+})();

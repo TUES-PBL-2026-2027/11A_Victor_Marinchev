@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>LateMeter</title>
+	<link rel="icon" href="favicon.svg" type="image/svg+xml">
+	<link rel="stylesheet" href="styles.css">
+	<!-- Everything is local: the page works without internet, except for the API. -->
+	<script src="vendor/chart.umd.min.js" defer></script>
+	<script src="i18n.js" defer></script>
+	<script src="app.js" defer></script>
+</head>
+<body>
+	<header class="page-header">
+		<div class="container header-row">
+			<div>
+				<h1>LateMeter</h1>
+				<p class="tagline" data-i18n="header.tagline"></p>
+			</div>
+			<div class="language-switch" role="group" data-i18n-aria-label="language.label">
+				<button type="button" data-language="bg" lang="bg">БГ</button>
+				<button type="button" data-language="en" lang="en">EN</button>
+			</div>
+		</div>
+	</header>
+
+	<main class="container">
+		<noscript><p class="message error">LateMeter needs JavaScript. / LateMeter изисква JavaScript.</p></noscript>
+
+		<section class="filters" data-i18n-aria-label="period.label">
+			<span class="filters-title" data-i18n="period.label"></span>
+			<label>
+				<span data-i18n="period.from"></span>
+				<input type="date" id="period-from">
+			</label>
+			<label>
+				<span data-i18n="period.to"></span>
+				<input type="date" id="period-to">
+			</label>
+			<span class="hint" data-i18n="period.hint"></span>
+		</section>
+
+		<div class="tabs" role="tablist" data-i18n-aria-label="tabs.label">
+			<button type="button" role="tab" id="tab-line" aria-controls="panel-line" data-tab="line" data-i18n="tab.line"></button>
+			<button type="button" role="tab" id="tab-stop" aria-controls="panel-stop" data-tab="stop" data-i18n="tab.stop"></button>
+			<button type="button" role="tab" id="tab-ranking" aria-controls="panel-ranking" data-tab="ranking" data-i18n="tab.ranking"></button>
+		</div>
+
+		<!-- Use case 2 -->
+		<section class="panel" role="tabpanel" id="panel-line" aria-labelledby="tab-line" hidden>
+			<div class="controls">
+				<label>
+					<span data-i18n="line.label"></span>
+					<select id="line-select"></select>
+				</label>
+			</div>
+			<p class="message" id="line-message" role="status" hidden></p>
+			<article class="card" id="line-result" hidden>
+				<h2 data-i18n="line.title"></h2>
+				<p class="subtitle" data-i18n="line.subtitle"></p>
+				<div class="chart-box">
+					<canvas id="line-chart"></canvas>
+					<div class="chart-tooltip" id="line-tooltip" hidden></div>
+				</div>
+				<details class="table-view">
+					<summary data-i18n="table.show"></summary>
+					<div class="table-scroll">
+						<table id="line-table"></table>
+					</div>
+				</details>
+			</article>
+		</section>
+
+		<!-- Use case 3 -->
+		<section class="panel" role="tabpanel" id="panel-stop" aria-labelledby="tab-stop" hidden>
+			<div class="controls">
+				<label class="grow">
+					<span data-i18n="stop.search"></span>
+					<input type="search" id="stop-query" autocomplete="off" data-i18n-placeholder="stop.searchPlaceholder">
+				</label>
+				<label>
+					<span data-i18n="stop.dayType"></span>
+					<select id="stop-day-type">
+						<option value="WEEKDAY" data-i18n="dayType.WEEKDAY"></option>
+						<option value="WEEKEND" data-i18n="dayType.WEEKEND"></option>
+					</select>
+				</label>
+				<fieldset class="segmented">
+					<legend data-i18n="stop.mode"></legend>
+					<label><input type="radio" name="stop-mode" value="MEDIAN" checked><span data-i18n="mode.MEDIAN"></span></label>
+					<label><input type="radio" name="stop-mode" value="PERCENTILE"><span data-i18n="mode.PERCENTILE"></span></label>
+				</fieldset>
+			</div>
+			<p class="hint" data-i18n="mode.hint"></p>
+			<ul class="stop-results" id="stop-results" hidden></ul>
+			<p class="message" id="stop-message" role="status"></p>
+			<article class="card" id="stop-result" hidden>
+				<h2 id="stop-title"></h2>
+				<p class="subtitle" id="stop-summary"></p>
+				<div class="table-scroll">
+					<table id="stop-table" class="timetable"></table>
+				</div>
+			</article>
+		</section>
+
+		<!-- Use case 4 -->
+		<section class="panel" role="tabpanel" id="panel-ranking" aria-labelledby="tab-ranking" hidden>
+			<p class="message" id="ranking-message" role="status" hidden></p>
+			<article class="card" id="ranking-result" hidden>
+				<h2 data-i18n="ranking.title"></h2>
+				<p class="subtitle" data-i18n="ranking.subtitle"></p>
+				<div class="chart-box" id="ranking-chart-box">
+					<canvas id="ranking-chart"></canvas>
+				</div>
+				<div class="table-scroll">
+					<table id="ranking-table"></table>
+				</div>
+				<div id="ranking-not-enough" hidden>
+					<h3 data-i18n="ranking.notEnoughTitle"></h3>
+					<div class="table-scroll">
+						<table id="ranking-not-enough-table"></table>
+					</div>
+				</div>
+			</article>
+		</section>
+	</main>
+
+	<footer class="page-footer">
+		<div class="container">
+			<p>
+				<span data-i18n="footer.data"></span>
+				<a href="https://creativecommons.org/licenses/by/4.0/" rel="license noopener" target="_blank">CC BY 4.0</a>
+			</p>
+			<p class="hint" data-i18n="footer.limits"></p>
+			<p class="hint">
+				<span data-i18n="footer.charts"></span>
+				<a href="vendor/chart.js-LICENSE.txt" target="_blank">MIT</a>
+			</p>
+		</div>
+	</footer>
+</body>
+</html>
