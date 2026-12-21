@@ -515,3 +515,39 @@ Check on port 8081 in a temporary schema (dropped afterwards), demo mode with th
   forgets). Rejected: another tile style (e.g. a grey basemap from another provider), which would
   be one more outside service with its own license and terms; and changing the delay colours,
   which are the validated status palette. Checked in both themes, at 375 px, in BG and EN.
+## 2026-12-21 – Heat map: new colour limits, blue for catching up
+
+- **Limits changed to 15 / 45 / 90 s, with a fifth colour, blue, below −30 s:** blue < −30, green
+  −30 to +15, yellow +16 to +45, orange +46 to +90, red > +90 (whole seconds, as the API sends them).
+  This replaces the four steps of step 11 (≤ 0 / 1–30 / 31–60 / > 60). Reason: with the old limits
+  only about a third of the map was green, so it looked late everywhere. Measured on the collected
+  data (8080, read only): 6,734 segment-hour cells with an estimate, all nine lines, both directions
+  and day types, 24 Nov – 21 Dec (in practice a few days; half of the cells have 4 or fewer
+  observations). The medians: p50 +10 s, p75 +30 s, p95 +63 s, p99 +105 s.
+
+  | Limits (s) | blue < −30 | green | yellow | orange | red |
+  |---|---|---|---|---|---|
+  | 0 / 30 / 60 (step 11, no blue) | – | 43.0% | 37.6% | 14.1% | 5.3% |
+  | 0 / 30 / 60 + blue | 6.5% | 36.5% | 37.6% | 14.1% | 5.3% |
+  | **15 / 45 / 90 + blue (chosen)** | 6.5% | 58.2% | 25.0% | 8.9% | 1.4% (95 cells) |
+  | 30 / 60 / 90 + blue | 6.5% | 74.1% | 14.1% | 3.9% | 1.4% |
+  | 30 / 60 / 120 + blue | 6.5% | 74.1% | 14.1% | 4.7% | 0.6% (42 cells) |
+
+  Why 15 / 45 / 90: green becomes the majority, and red keeps the segments that lose more than a
+  minute and a half, such as tram 11 bul. Vardar → ul. Osvobozhdenie (1:00 by timetable, +1:15 to
+  +1:35 in 8 different hours). 15 s is about the precision of an arrival. Rejected: 30 / 60 / 120,
+  which makes three quarters of the map green and leaves red to 42 cells (tram 11 above would be
+  orange); 30 / 60 / 90, equally green.
+- **Blue `#1b64be` (step 550 of the palette's blue ramp) marks catching up: the median added delay
+  is under −30 s.** OKLab ΔE against the green, normal vision 33.5 and with simulated protanopia /
+  deuteranopia / tritanopia 31.9 / 31.4 / 13.6 (target ≥ 8; computed with the Machado matrices,
+  as the palette validator needs Node); contrast 5.8:1 on white and 3.0:1 on the dark surface. The
+  width of blue and green is the same, as neither loses time; the hue tells them apart.
+- **The tooltip also shows the swatch and the words of the step** ("under −0:30 min – catching up"),
+  the table its swatch, the legend all six.
+- **Too little data is dark grey `#4d4d4d`, dashed, on a light casing, in both themes.** The old
+  `#8c8c8c` had a contrast of 1.6:1 on the dark grey map. The light casing keeps the dashes visible
+  on any background, also on the black page without internet.
+- **`HeatMapLegendTest`** fixes the agreed limits and checks that the legend, the styles and both
+  languages name the limits that app.js draws. It fails when one limit in app.js is changed alone
+  (checked).

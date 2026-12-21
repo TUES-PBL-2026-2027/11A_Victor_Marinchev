@@ -15,14 +15,17 @@
 	--error-surface: #fdecea;
 	--series-1: #257de0;
 	--series-2: #f47230;
-	/* The heat map: the four steps of a validated status palette, the same in both themes,
-	   and a neutral grey (also dashed) for too little data. */
-	--heat-gain: #0aac23;
+	/* The heat map, the same in both themes: blue (step 550 of the palette's blue ramp) for
+	   catching up, the four steps of a validated status palette, and a dark grey (also dashed,
+	   on a light casing) for too little data, which shows on the grey map and offline. */
+	--heat-catch-up: #1b64be;
+	--heat-on-time: #0aac23;
 	--heat-low: #fbb315;
 	--heat-medium: #f18a59;
 	--heat-high: #dc3c3d;
-	--heat-none: #8c8c8c;
+	--heat-none: #4d4d4d;
 	--heat-casing: rgba(11, 11, 11, 0.45);
+	--heat-none-casing: rgba(255, 255, 255, 0.85);
 	/* The grey street map: lighter and softer, so that only the segments are coloured. */
 	--tiles-grey: grayscale(1) contrast(0.85) brightness(1.06);
 }
@@ -552,11 +555,20 @@ th {
 	border-radius: 3px;
 }
 
-.heat-gain { border-color: var(--heat-gain); border-top-width: 4px; }
+.heat-catch-up { border-color: var(--heat-catch-up); border-top-width: 4px; }
+.heat-on-time { border-color: var(--heat-on-time); border-top-width: 4px; }
 .heat-low { border-color: var(--heat-low); border-top-width: 5px; }
 .heat-medium { border-color: var(--heat-medium); border-top-width: 6px; }
 .heat-high { border-color: var(--heat-high); border-top-width: 7px; }
-.heat-none { border-color: var(--heat-none); border-top-width: 3px; border-top-style: dashed; }
+
+/* As on the map: dark dashes, light gaps and a light edge, readable on both themes. */
+.heat-none {
+	border-color: var(--heat-none);
+	border-top-width: 3px;
+	border-top-style: dashed;
+	background: var(--heat-none-casing);
+	box-shadow: 0 0 0 1px var(--heat-none-casing);
+}
 
 .map-box {
 	height: 460px;

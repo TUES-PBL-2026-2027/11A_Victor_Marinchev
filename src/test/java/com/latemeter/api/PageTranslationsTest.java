@@ -150,8 +150,8 @@ class PageTranslationsTest {
 		assertThrows(AssertionError.class, () -> parse(duplicate));
 	}
 
-	/** Fails on any line it cannot read, so that no key is skipped silently. */
-	private static Map<String, Map<String, String>> parse(String script) {
+	/** Fails on any line it cannot read, so that no key is skipped silently. Also used by HeatMapLegendTest. */
+	static Map<String, Map<String, String>> parse(String script) {
 		Map<String, Map<String, String>> result = new LinkedHashMap<>();
 		Matcher dictionary = DICTIONARY.matcher(script);
 		while (dictionary.find()) {
@@ -172,7 +172,7 @@ class PageTranslationsTest {
 		return result;
 	}
 
-	private static String read(String path) throws IOException {
+	static String read(String path) throws IOException {
 		try (InputStream in = PageTranslationsTest.class.getClassLoader().getResourceAsStream(path)) {
 			assertNotNull(in, path);
 			// Git on Windows may check the files out with CRLF.

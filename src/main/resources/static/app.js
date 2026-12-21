@@ -10,15 +10,17 @@
 	const SEARCH_DELAY_MS = 300;
 	// The colour follows the day type, not its position in the answer.
 	const DAY_TYPE_COLORS = { WEEKDAY: "--series-1", WEEKEND: "--series-2" };
-	// The added delay of a segment in whole seconds, as the API sends it. The width grows with
-	// the step, so the order can be read without colour too; the legend in index.html matches.
+	// The added delay of a segment in whole seconds, as the API sends it (limits: DECISIONS.md).
+	// The width grows with the time lost, so its order can be read without colour too; blue and
+	// green differ clearly in hue, also for colour blindness. The legend in index.html matches.
 	const HEAT_STEPS = [
-		{ upTo: 0, color: "--heat-gain", weight: 4 },
-		{ upTo: 30, color: "--heat-low", weight: 5 },
-		{ upTo: 60, color: "--heat-medium", weight: 6 },
-		{ upTo: Infinity, color: "--heat-high", weight: 7 },
+		{ upTo: -31, color: "--heat-catch-up", weight: 4, label: "map.bin.catchUp" },
+		{ upTo: 15, color: "--heat-on-time", weight: 4, label: "map.bin.onTime" },
+		{ upTo: 45, color: "--heat-low", weight: 5, label: "map.bin.low" },
+		{ upTo: 90, color: "--heat-medium", weight: 6, label: "map.bin.medium" },
+		{ upTo: Infinity, color: "--heat-high", weight: 7, label: "map.bin.high" },
 	];
-	const HEAT_NO_DATA = { color: "--heat-none", weight: 3, dashArray: "6 6" };
+	const HEAT_NO_DATA = { color: "--heat-none", weight: 3, dashArray: "6 6", label: "map.bin.none" };
 	const SOFIA_CENTER = [42.6977, 23.3219];
 	const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 	// Grey by default: the red and orange roads of the tiles look like delays.
@@ -952,9 +954,11 @@
 		}));
 		const latLngs = (piece) => [[piece.from.latitude, piece.from.longitude], [piece.to.latitude, piece.to.longitude]];
 		// Three passes, so that no casing covers the colour of a neighbouring segment. The dashed
-		// grey has no casing: its gaps must show the map.
-		pieces.filter((piece) => piece.estimate.status === "OK").forEach((piece) => L.polyline(latLngs(piece), {
-			color: cssVar("--heat-casing"), weight: heatStep(piece.estimate).weight + 3, lineCap: "round", interactive: false,
+		// grey gets a light casing: its gaps stay light and the dark dashes show on any map,
+		// also on the dark page without internet.
+		pieces.forEach((piece) => L.polyline(latLngs(piece), {
+			color: cssVar(piece.estimate.status === "OK" ? "--heat-casing" : "--heat-none-casing"),
+			weight: heatStep(piece.estimate).weight + 3, lineCap: "round", interactive: false,
 		}).addTo(routeLayer));
 		pieces.forEach((piece) => {
 			const step = heatStep(piece.estimate);
@@ -967,7 +971,10 @@
 		pieces.forEach((piece) => L.polyline(latLngs(piece), { weight: 20, opacity: 0 })
 			.bindTooltip(() => el("div", {},
 				el("div", { className: "map-tooltip-title", text: segmentName(piece.from, piece.to) }),
-				el("div", { text: `${hourRange(hour)}: ${estimateText(piece.estimate, formatDelay)}` })), { sticky: true })
+				el("div", { text: `${hourRange(hour)}: ${estimateText(piece.estimate, formatDelay)}` }),
+				el("div", { className: "swatched" },
+					el("span", { className: `heat-swatch ${heatClass(piece.estimate)}` }),
+					el("span", { text: t(heatStep(piece.estimate).label) }))), { sticky: true })
 			.addTo(routeLayer));
 		direction.stops.forEach((stop) => L.circleMarker([stop.latitude, stop.longitude], {
 			radius: 4, color: cssVar("--heat-casing"), weight: 2, fillColor: "#ffffff", fillOpacity: 1,

@@ -78,8 +78,9 @@ neighbouring stops of the route and computes how much delay the line typically a
 delay at a stop minus the delay at the stop before it, for the same trip on the same day, as a
 median by hour with at least 3 arrivals. The route of each direction is the one most trips
 follow; the published data has no directions, so the program finds them itself. On the page,
-each stretch is green (no time lost), yellow (up to 30 seconds), orange (up to a minute) or red
-(more), and grey where there is too little data; a slider chooses the hour, pointing at a stretch
+each stretch is blue (the line catches up more than 30 seconds), green (no time lost, up to 15
+seconds), yellow (up to 45 seconds), orange (up to a minute and a half) or red (more), and dashed
+grey where there is too little data; a slider chooses the hour, pointing at a stretch
 shows the number and how many arrivals it is based on, and a table under the map lists the same
 numbers. The streets come from OpenStreetMap, shown in grey by default so that their red and
 orange roads are not mistaken for delays; a switch shows them in colour, and the page remembers
@@ -155,7 +156,7 @@ marked inactive instead of deleted, so the history is kept. Try it against the
 real database with `docker compose up -d`, then `./mvnw verify -Pit`.
 
 ### Automated tests
-`./mvnw test` runs 264 tests in a few seconds, without a database or internet
+`./mvnw test` runs 268 tests in a few seconds, without a database or internet
 access once the libraries are downloaded. They also check that the Bulgarian and the
 English texts of the page have the same entries, that every code the API can return
 has a translation, that every file the page loads is part of the program, each library
