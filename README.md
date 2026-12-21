@@ -9,7 +9,10 @@ official timetable (GTFS). From the collected arrivals it gives:
 - **a realistic timetable for a stop**: for every trip, the scheduled time and the time to
   expect, as the typical case (median) or a cautious one (90th percentile). The estimate of a
   trip comes only from the same trip on earlier days, one arrival per day; with 1–2 days it is
-  shown but marked as "few data". A chart shows the delay of one trip day by day;
+  shown but marked as "few data". A chart shows the delay of one trip day by day. A stop is
+  found by its name or code, or by line → direction → stop along the route, or with a click on
+  the map; the table can show one line only, and the address keeps the choice
+  (`#stop/204?line=TROLLEYBUS-6`), so a link can be shared;
 - **a ranking of the lines** from the most to the least punctual;
 - **a heat map of a line**: on a map of its route, how much delay it adds between each two
   neighbouring stops, by hour, so that it shows where along the route time is lost.
@@ -101,8 +104,9 @@ The reasons behind these and other decisions are in [docs/DECISIONS.md](docs/DEC
 | `GET /api/stops/{id}/lines/{type}/{number}/history?time=08:30:00` | one trip at the stop day by day, with its estimate; same `dayType` and `mode` |
 | `GET /api/ranking` | lines from the most to the least punctual |
 | `GET /api/lines/{type}/{number}/segments` | heat map: one or two directions, each with its stops (with coordinates) and, for every pair of neighbouring stops, the median added delay for each hour 0–23; `dayType` as above |
+| `GET /api/lines/{type}/{number}/directions` | the same directions with their stops in route order, without delays, for choosing a stop; only `dayType` |
 
-Every request also takes `from` and `to` (e.g. `2026-12-21`); without them the last 28 days
+Every other request also takes `from` and `to` (e.g. `2026-12-21`); without them the last 28 days
 are used, and without `dayType` the type of today. Delays are whole seconds, times are
 `HH:MM:SS`. An estimate needs at least 3 arrivals, otherwise it is `NOT_ENOUGH_DATA`; only a
 trip of the realistic timetable (and its history) gives a value from 1–2 days, as `FEW_DATA`.

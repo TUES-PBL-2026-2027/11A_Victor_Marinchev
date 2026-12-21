@@ -96,13 +96,31 @@
 					<label><input type="radio" name="stop-mode" value="PERCENTILE"><span data-i18n="mode.PERCENTILE"></span></label>
 				</fieldset>
 			</div>
+			<ul class="stop-results" id="stop-results" hidden></ul>
+			<!-- The second way to a stop: the directions are the ones of the heat map. -->
+			<div class="controls route-picker">
+				<label>
+					<span data-i18n="stop.byLine"></span>
+					<select id="route-line"></select>
+				</label>
+				<label class="grow">
+					<span data-i18n="map.direction"></span>
+					<select id="route-direction" disabled></select>
+				</label>
+				<label class="grow">
+					<span data-i18n="stop.routeStop"></span>
+					<select id="route-stop" disabled></select>
+				</label>
+			</div>
 			<p class="hint" data-i18n="mode.hint"></p>
 			<p class="hint" data-i18n="stop.estimateHint"></p>
-			<ul class="stop-results" id="stop-results" hidden></ul>
 			<p class="message" id="stop-message" role="status"></p>
 			<article class="card" id="stop-result" hidden>
 				<h2 id="stop-title"></h2>
 				<p class="subtitle" id="stop-summary"></p>
+				<fieldset class="segmented chips" id="stop-line-filter" hidden>
+					<legend data-i18n="line.label"></legend>
+				</fieldset>
 				<div class="table-scroll">
 					<table id="stop-table" class="timetable"></table>
 				</div>

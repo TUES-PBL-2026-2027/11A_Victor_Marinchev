@@ -1,6 +1,6 @@
 # LateMeter – status
-Last updated: 2026-12-21, after step 11, the realistic timetable by trip only, and trips and
-days next to the observations
+Last updated: 2026-12-21, after step 11, the realistic timetable by trip only, trips and
+days next to the observations, and an easier choice of the stop
 
 The program keeps the official timetable of nine lines up to date in its database.
 It also records when the vehicles of these lines reach their stops, and it can compute
@@ -24,6 +24,11 @@ every trip with its scheduled time, the time to expect (to the minute), the exac
 minutes and seconds, and on how many days the trip was seen; a trip seen on only 1 or 2 days is
 grey and marked "few data", and one never seen says "no data". A switch chooses the typical or
 the cautious (90%) estimate.
+A stop can also be chosen by line, then direction, then the stop from a list in route order, or
+with a click on a stop on the delay map; buttons above the table show all lines of the stop or
+only one, and a stop chosen by line shows only that line. The address keeps the stop, the line
+and the chosen day type and estimate (for example `#stop/204?line=TROLLEYBUS-6`), so the
+page reloads with the same table and a link can be sent to someone.
 Choosing a row opens a chart of that trip at that stop day by day: a bar per day, below zero
 when it came early, and a dashed line of the estimate. "Ranking" shows the lines from the most to the least
 punctual as a bar chart and a table, with the lines without enough data listed separately.
@@ -37,12 +42,13 @@ the light or dark theme of the system, and credits the data source at the bottom
 `./mvnw spring-boot:run`, then open `http://localhost:8080`.
 
 ### Web API
-While the program runs, the three features and two helpers answer at `http://localhost:8080/api`:
+While the program runs, the features and three helpers answer at `http://localhost:8080/api`:
 the list of tracked lines (`/lines`), a search for stops by code or part of the name
 (`/stops?query=септ`), a line's delays by hour (`/lines/TRAM/20/statistics`), a stop's
 realistic timetable (`/stops/204/timetable?mode=percentile`), one trip of it day by day
-(`/stops/204/lines/TROLLEYBUS/5/history?time=12:36:00`), the ranking (`/ranking`) and the
-heat map of a line (`/lines/TRAM/20/segments`).
+(`/stops/204/lines/TROLLEYBUS/5/history?time=12:36:00`), the ranking (`/ranking`), the
+heat map of a line (`/lines/TRAM/20/segments`), and the directions of a line with their stops in
+order (`/lines/TRAM/20/directions`).
 Without dates, the last 28 days are used; without a day type, the type of today. Delays
 come as whole seconds and times as "HH:MM:SS", and every value says whether there was
 enough data and how many arrivals it is based on; the line statistics, the ranking and the
@@ -167,7 +173,7 @@ marked inactive instead of deleted, so the history is kept. Try it against the
 real database with `docker compose up -d`, then `./mvnw verify -Pit`.
 
 ### Automated tests
-`./mvnw test` runs 273 tests in a few seconds, without a database or internet
+`./mvnw test` runs 276 tests in a few seconds, without a database or internet
 access once the libraries are downloaded. They also check that the Bulgarian and the
 English texts of the page have the same entries, that every code the API can return
 has a translation, that every file the page loads is part of the program, each library

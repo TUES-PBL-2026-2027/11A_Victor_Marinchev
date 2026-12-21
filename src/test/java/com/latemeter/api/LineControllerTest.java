@@ -167,6 +167,37 @@ class LineControllerTest {
 	}
 
 	@Test
+	void directionsHaveTheStopsInRouteOrderAndTheDayTypeUsed() {
+		Stop a = f.stop("A");
+		Stop b = f.stop("B");
+		f.trip(TRAM_5, DayType.WEEKDAY, List.of(a, b), "08:00:00", "08:05:00");
+		f.trip(TRAM_5, DayType.WEEKDAY, List.of(b, a), "09:00:00", "09:05:00");
+		LineController controller = controllerOn(SUN);
+
+		LineDirectionsDto weekday = controller.directions("tram", "5", "WEEKDAY");
+		LineDirectionsDto byDefault = controller.directions("TRAM", "5", null);
+
+		assertEquals(new LineDto("5", VehicleType.TRAM), weekday.line());
+		assertEquals(DayType.WEEKDAY, weekday.dayType());
+		// The fixture's one-stop trips at "НДК" are no route; on a tie the earlier trip comes first.
+		StopDto atA = new StopDto(a.id(), null, "A");
+		StopDto atB = new StopDto(b.id(), null, "B");
+		assertEquals(List.of(new LineDirectionsDto.Direction(1, List.of(atA, atB)),
+				new LineDirectionsDto.Direction(1, List.of(atB, atA))), weekday.directions());
+		// Sunday: the weekend, and tram 5 has only weekday trips.
+		assertEquals(DayType.WEEKEND, byDefault.dayType());
+		assertEquals(List.of(), byDefault.directions());
+	}
+
+	@Test
+	void wrongDirectionsRequestIsRejected() {
+		LineController controller = controllerOn(SUN);
+
+		assertError(ErrorCode.UNKNOWN_LINE, null, () -> controller.directions("TRAM", "6", null));
+		assertError(ErrorCode.INVALID_PARAMETER, "dayType", () -> controller.directions("TRAM", "5", "holiday"));
+	}
+
+	@Test
 	void wrongPeriodIsRejected() {
 		LineController controller = controllerOn(SUN);
 

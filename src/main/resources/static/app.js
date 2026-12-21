@@ -35,6 +35,10 @@
 		ranking: null,
 		stop: null,
 		stopResults: null,
+		// The line filter of the timetable, "TRAM-20" as in the address; null shows all lines.
+		stopLine: null,
+		// The line → direction → stop picker: { key, data (the directions answer), direction }.
+		route: null,
 		// The trip opened under its row: { key, line, scheduled, headsign }; its days and a failed request.
 		trip: null,
 		history: null,
@@ -92,6 +96,10 @@
 		return parts.join(" · ");
 	}
 	const lineName = (line) => `${t(`vehicle.${line.type}`)} ${line.number}`;
+	/** "TRAM-20": a line in the address and in the filter of the timetable. */
+	const lineKey = (line) => `${line.type}-${line.number}`;
+	const findLine = (key) => state.lines.find((line) => lineKey(line) === key);
+	const sameStop = (a, b) => Boolean(a && b) && String(a.id) === String(b.id);
 	const pad = (number) => String(number).padStart(2, "0");
 
 	function estimateText(item, format) {
@@ -504,13 +512,43 @@
 		}));
 	}
 
+	/** From the search: a new stop shows all its lines. */
 	function chooseStop(stop) {
-		closeTrip();
+		openStop(stop, null);
+	}
+
+	/**
+	 * The one way to a stop's timetable: from the search, the route picker, the map and the
+	 * address. Choosing by line sets the filter on that line.
+	 *
+	 * @param line    "TRAM-20" or null for all lines
+	 * @param dayType from the map, so that both show the same day type; null keeps the choice
+	 */
+	function openStop(stop, line, dayType = null) {
+		if (!sameStop(stop, state.stop)) {
+			closeTrip();
+		}
 		state.stop = stop;
+		state.stopLine = line;
+		if (dayType) {
+			state.dayTypeChosen = true;
+			$("stop-day-type").value = dayType;
+		}
 		state.stopResults = null;
-		$("stop-query").value = stop.name;
+		$("stop-query").value = stop.name ?? "";
 		renderStopResults();
-		loadTimetable();
+		if (!line) {
+			state.route = null;
+			renderRoutePicker();
+		}
+		if (state.tab === "stop") {
+			writeHash();
+			loadTimetable();
+		}
+		else {
+			state.loaded.stop = false;
+			showTab("stop");
+		}
 	}
 
 	function selectedMode() {
@@ -530,6 +568,15 @@
 		load("stop", `/api/stops/${encodeURIComponent(state.stop.id)}/timetable`, params, (data) => {
 			state.timetable = data;
 			if (data) {
+				// From the address only the id is known; the name comes with the answer.
+				state.stop = data.stop;
+				$("stop-query").value = data.stop.name;
+				// A line that does not stop here (an old link) shows all lines.
+				if (state.stopLine && !linesAt(data).some((line) => lineKey(line) === state.stopLine)) {
+					state.stopLine = null;
+					state.route = null;
+				}
+				writeHash();
 				showPeriod(data);
 				$("stop-day-type").value = data.dayType;
 				document.querySelectorAll("input[name=stop-mode]").forEach((radio) => {
@@ -539,8 +586,8 @@
 					showMessage("stop", () => t("stop.noTrips"));
 				}
 			}
-			// An open trip stays open if the new timetable still has it; its days follow the new choices.
-			const keepTrip = data && state.trip && data.arrivals.some((arrival) => tripKey(arrival) === state.trip.key);
+			// An open trip stays open if the new timetable still shows it; its days follow the new choices.
+			const keepTrip = data && state.trip && shownArrivals(data).some((arrival) => tripKey(arrival) === state.trip.key);
 			if (keepTrip) {
 				state.history = null;
 				state.historyError = null;
@@ -550,7 +597,229 @@
 				closeTrip();
 			}
 			renderTimetable();
+			if (data) {
+				syncRoutePicker(data);
+			}
 		});
+	}
+
+	/** The lines at the stop, in the order of the line list (application.yml). */
+	function linesAt(data) {
+		const order = (line) => {
+			const index = state.lines.findIndex((known) => lineKey(known) === lineKey(line));
+			return index < 0 ? state.lines.length : index;
+		};
+		const unique = new Map(data.arrivals.map((arrival) => [lineKey(arrival.line), arrival.line]));
+		return [...unique.values()].sort((a, b) => order(a) - order(b));
+	}
+
+	const shownArrivals = (data) => (state.stopLine
+		? data.arrivals.filter((arrival) => lineKey(arrival.line) === state.stopLine)
+		: data.arrivals);
+
+	/** "All" and one button for each line; hidden at a stop of one line, where it changes nothing. */
+	function renderLineFilter(data) {
+		const lines = linesAt(data);
+		const fieldset = $("stop-line-filter");
+		fieldset.hidden = lines.length < 2;
+		const option = (value, text) => {
+			const radio = el("input", { attrs: { type: "radio", name: "stop-line", value } });
+			radio.checked = value === (state.stopLine ?? "");
+			radio.addEventListener("change", () => chooseLineFilter(value || null));
+			return el("label", {}, radio, el("span", { text }));
+		};
+		fieldset.replaceChildren(el("legend", { text: t("line.label") }), option("", t("stop.allLines")),
+			...lines.map((line) => option(lineKey(line), lineName(line))));
+	}
+
+	function chooseLineFilter(line) {
+		state.stopLine = line;
+		if (state.trip && line && lineKey(state.trip.line) !== line) {
+			closeTrip();
+		}
+		writeHash();
+		renderTimetable();
+		if (line) {
+			syncRoutePicker(state.timetable);
+		}
+		else {
+			state.route = null;
+			renderRoutePicker();
+		}
+		document.querySelector(`input[name=stop-line][value="${CSS.escape(line ?? "")}"]`)?.focus();
+	}
+
+	// ---- The second way to a stop: line → direction → stop ----------------------------------
+
+	/** Placeholder first: choosing a line alone does not change the timetable. */
+	function renderRouteLineOptions() {
+		const select = $("route-line");
+		select.replaceChildren(el("option", { text: t("stop.chooseLine"), attrs: { value: "" } }),
+			...state.lines.map((line) => el("option", { text: lineName(line), attrs: { value: lineKey(line) } })));
+		select.value = state.route?.key ?? "";
+	}
+
+	/** The day type of the timetable shown, so that the routes are the ones of its trips. */
+	const routeDayType = () => (state.dayTypeChosen ? $("stop-day-type").value : (state.timetable?.dayType ?? ""));
+
+	async function loadDirections(key) {
+		const line = findLine(key);
+		if (!line) {
+			state.route = null;
+			renderRoutePicker();
+			return;
+		}
+		const signal = newSignal("directions");
+		const path = `/api/lines/${encodeURIComponent(line.type)}/${encodeURIComponent(line.number)}/directions`;
+		try {
+			const data = await getJson(path, { dayType: routeDayType() }, signal);
+			state.route = { key, data, direction: directionWithStop(data, state.route?.key === key ? state.route.direction : 0) };
+			if (data.directions.length === 0) {
+				showMessage("stop", () => t("map.noTrips"));
+			}
+		}
+		catch (error) {
+			if (error.name === "AbortError") {
+				return;
+			}
+			state.route = null;
+			showError("stop", error);
+		}
+		renderRoutePicker();
+	}
+
+	/** The direction given if it passes the stop shown (many stops are on both), else the first that does. */
+	function directionWithStop(data, given) {
+		const passes = (direction) => direction?.stops.some((stop) => sameStop(stop, state.stop));
+		if (passes(data.directions[given])) {
+			return given;
+		}
+		const index = data.directions.findIndex(passes);
+		return index < 0 ? Math.min(given, Math.max(0, data.directions.length - 1)) : index;
+	}
+
+	/** After a timetable: the picker shows its line, direction and stop when chosen by line. */
+	function syncRoutePicker(data) {
+		const key = state.stopLine ?? state.route?.key;
+		if (!key) {
+			renderRoutePicker();
+			return;
+		}
+		if (state.route?.key !== key || !state.route.data || state.route.data.dayType !== data.dayType) {
+			state.route = { key, data: null, direction: state.route?.key === key ? state.route.direction : 0 };
+			renderRoutePicker();
+			loadDirections(key);
+			return;
+		}
+		state.route.direction = directionWithStop(state.route.data, state.route.direction);
+		renderRoutePicker();
+	}
+
+	function renderRoutePicker() {
+		renderRouteLineOptions();
+		const route = state.route;
+		const directions = route?.data?.directions ?? [];
+		const directionSelect = $("route-direction");
+		directionSelect.replaceChildren(...directions.map((direction, index) => el("option", {
+			text: t("map.directionOption", { from: direction.stops[0].name, to: direction.stops.at(-1).name,
+				trips: direction.trips }),
+			attrs: { value: String(index) },
+		})));
+		directionSelect.disabled = directions.length < 2;
+		directionSelect.value = String(route?.direction ?? 0);
+
+		const stops = directions[route?.direction ?? 0]?.stops ?? [];
+		const stopSelect = $("route-stop");
+		stopSelect.replaceChildren(el("option", { text: t("stop.chooseStop"), attrs: { value: "" } }),
+			...stops.map((stop, index) => el("option", {
+				text: `${index + 1}. ${stopLabel(stop)}`,
+				attrs: { value: String(index) },
+			})));
+		stopSelect.disabled = stops.length === 0;
+		// The stop shown, if it is on this direction and the timetable is filtered on this line.
+		const shown = state.stopLine === route?.key ? stops.findIndex((stop) => sameStop(stop, state.stop)) : -1;
+		stopSelect.value = shown < 0 ? "" : String(shown);
+	}
+
+	function onRouteStopChange() {
+		const route = state.route;
+		const stop = route?.data?.directions[route.direction]?.stops[Number($("route-stop").value)];
+		if (stop && $("route-stop").value !== "") {
+			openStop(stop, route.key);
+		}
+	}
+
+	// ---- The choice in the address: #stop/204?line=TRAM-20 ----------------------------------
+
+	/** The line, and the day type and mode only when chosen, so that a link shows what it showed. */
+	function stopHash() {
+		if (!state.stop) {
+			return "#stop";
+		}
+		const query = new URLSearchParams();
+		if (state.stopLine) {
+			query.set("line", state.stopLine);
+		}
+		if (state.dayTypeChosen) {
+			query.set("dayType", $("stop-day-type").value);
+		}
+		if (selectedMode() !== "MEDIAN") {
+			query.set("mode", selectedMode());
+		}
+		const text = query.toString();
+		return `#stop/${encodeURIComponent(state.stop.id)}${text ? `?${text}` : ""}`;
+	}
+
+	/** Replaced, not pushed: F5 and a shared link keep the choice, Back leaves the page as before. */
+	function writeHash() {
+		const hash = state.tab === "stop" ? stopHash() : `#${state.tab}`;
+		if (location.hash !== hash) {
+			history.replaceState(null, "", hash);
+		}
+	}
+
+	/** "#stop/204?line=TRAM-20&dayType=WEEKEND" -> its parts; a wrong part is left out. */
+	function parseHash() {
+		const [path, query = ""] = location.hash.slice(1).split("?");
+		const [tab, id] = path.split("/");
+		const params = new URLSearchParams(query);
+		const dayType = params.get("dayType");
+		const mode = params.get("mode");
+		return {
+			tab: VIEWS.includes(tab) ? tab : "line",
+			stopId: tab === "stop" && /^\d+$/.test(id ?? "") ? Number(id) : null,
+			line: params.get("line") || null,
+			dayType: ["WEEKDAY", "WEEKEND"].includes(dayType) ? dayType : null,
+			mode: ["MEDIAN", "PERCENTILE"].includes(mode) ? mode : "MEDIAN",
+		};
+	}
+
+	/** Puts the stop choice of the address into the page; the caller loads the timetable. */
+	function applyStopHash(parsed) {
+		state.dayTypeChosen = Boolean(parsed.dayType);
+		if (parsed.dayType) {
+			$("stop-day-type").value = parsed.dayType;
+		}
+		document.querySelectorAll("input[name=stop-mode]").forEach((radio) => {
+			radio.checked = radio.value === parsed.mode;
+		});
+		if (parsed.stopId === null) {
+			return;
+		}
+		if (!sameStop({ id: parsed.stopId }, state.stop)) {
+			closeTrip();
+			state.stop = { id: parsed.stopId };
+			state.timetable = null;
+			// The name comes with the answer; until then no name of another stop.
+			$("stop-query").value = "";
+		}
+		state.stopLine = parsed.line;
+		if (state.route?.key !== parsed.line) {
+			state.route = null;
+		}
+		// Drawn now: if the stop is unknown, no timetable comes to draw it.
+		renderRoutePicker();
+		state.loaded.stop = false;
 	}
 
 	/** A trip is its line and scheduled time at this stop, not a trip_id. */
@@ -591,12 +860,15 @@
 			return;
 		}
 		$("stop-title").textContent = data.stop.code ? `${data.stop.name} (${data.stop.code})` : data.stop.name;
-		const estimated = data.arrivals.filter((arrival) => arrival.status !== "NOT_ENOUGH_DATA").length;
-		const few = data.arrivals.filter((arrival) => arrival.status === "FEW_DATA").length;
+		renderLineFilter(data);
+		// The counts are of the rows shown, so that they agree with the table.
+		const arrivals = shownArrivals(data);
+		const estimated = arrivals.filter((arrival) => arrival.status !== "NOT_ENOUGH_DATA").length;
+		const few = arrivals.filter((arrival) => arrival.status === "FEW_DATA").length;
 		$("stop-summary").textContent = [
 			t(`dayType.${data.dayType}`),
 			t(`mode.${data.mode}`),
-			t("stop.summary", { trips: data.arrivals.length, estimated, few }),
+			t("stop.summary", { trips: arrivals.length, estimated, few }),
 		].join(" · ");
 
 		const headers = [t("column.line"), t("column.headsign"),
@@ -608,7 +880,7 @@
 		const body = el("tbody");
 		// Two vehicles can share a line and time (a short and a full trip); only the first row opens.
 		let opened = false;
-		data.arrivals.forEach((arrival) => {
+		arrivals.forEach((arrival) => {
 			const key = tripKey(arrival);
 			const open = !opened && state.trip?.key === key;
 			opened ||= open;
@@ -1024,8 +1296,21 @@
 					el("span", { text: t(heatStep(piece.estimate).label) }))), { sticky: true })
 			.addTo(routeLayer));
 		direction.stops.forEach((stop) => L.circleMarker([stop.latitude, stop.longitude], {
-			radius: 4, color: cssVar("--heat-casing"), weight: 2, fillColor: "#ffffff", fillOpacity: 1,
-		}).bindTooltip(() => el("span", { text: stopLabel(stop) })).addTo(routeLayer));
+			radius: 4, color: cssVar("--heat-casing"), weight: 2, fillColor: "#ffffff", fillOpacity: 1, interactive: false,
+		}).addTo(routeLayer));
+		// A larger invisible circle on top is easier to tap. The route picker in the stop tab
+		// does the same from the keyboard.
+		direction.stops.forEach((stop) => L.circleMarker([stop.latitude, stop.longitude], {
+			radius: 12, stroke: false, fillOpacity: 0, className: "map-stop",
+		}).bindTooltip(() => el("div", {},
+			el("div", { className: "map-tooltip-title", text: stopLabel(stop) }),
+			el("div", { text: t("map.openTimetable") })))
+			.on("click", () => {
+				// The picker starts on the direction of the map: many stops are on both.
+				state.route = { key: lineKey(data.line), data: null, direction: state.mapDirection };
+				openStop({ id: stop.id, code: stop.code, name: stop.name }, lineKey(data.line), data.dayType);
+			})
+			.addTo(routeLayer));
 		if (state.mapFit) {
 			leafletMap.fitBounds(L.latLngBounds(direction.stops.map((stop) => [stop.latitude, stop.longitude])),
 				{ padding: [24, 24] });
@@ -1103,7 +1388,7 @@
 		document.querySelectorAll("[role=tabpanel]").forEach((panel) => {
 			panel.hidden = panel.id !== `panel-${view}`;
 		});
-		history.replaceState(null, "", `#${view}`);
+		writeHash();
 		if (state.loaded[view]) {
 			// Charts drawn while their panel was hidden have no size.
 			renderView(view);
@@ -1132,6 +1417,7 @@
 		I18n.setLanguage(language);
 		markLanguageButtons();
 		renderLineOptions();
+		renderRoutePicker();
 		VIEWS.forEach((view) => renderMessage(view));
 		renderView(state.tab);
 	}
@@ -1160,10 +1446,32 @@
 		});
 		$("stop-day-type").addEventListener("change", () => {
 			state.dayTypeChosen = true;
-			loadTimetable();
+			writeHash();
+			if (state.stop) {
+				loadTimetable();
+			}
+			else if (state.route) {
+				loadDirections(state.route.key);
+			}
 		});
 		document.querySelectorAll("input[name=stop-mode]").forEach((radio) =>
-			radio.addEventListener("change", loadTimetable));
+			radio.addEventListener("change", () => {
+				writeHash();
+				loadTimetable();
+			}));
+		$("route-line").addEventListener("change", () => {
+			const key = $("route-line").value;
+			state.route = key ? { key, data: null, direction: 0 } : null;
+			renderRoutePicker();
+			if (key) {
+				loadDirections(key);
+			}
+		});
+		$("route-direction").addEventListener("change", () => {
+			state.route.direction = Number($("route-direction").value);
+			renderRoutePicker();
+		});
+		$("route-stop").addEventListener("change", onRouteStopChange);
 		$("map-line-select").addEventListener("change", loadSegments);
 		$("map-direction").addEventListener("change", () => {
 			state.mapDirection = Number($("map-direction").value);
@@ -1192,18 +1500,24 @@
 		catch (error) {
 			showError("line", error);
 		}
-		showTab(tabFromHash());
+		renderRoutePicker();
+		openFromHash();
 		// A link or an edited address may change only the part after #.
-		addEventListener("hashchange", () => {
-			if (tabFromHash() !== state.tab) {
-				showTab(tabFromHash());
-			}
-		});
+		addEventListener("hashchange", openFromHash);
 	}
 
-	function tabFromHash() {
-		const fromHash = location.hash.slice(1);
-		return VIEWS.includes(fromHash) ? fromHash : "line";
+	/** At start, F5 and a link: the tab, and in the stop tab the stop, line, day type and mode. */
+	function openFromHash() {
+		const parsed = parseHash();
+		if (parsed.tab === "stop") {
+			applyStopHash(parsed);
+		}
+		if (parsed.tab !== state.tab || !state.loaded[parsed.tab]) {
+			showTab(parsed.tab);
+		}
+		else {
+			writeHash();
+		}
 	}
 
 	start();

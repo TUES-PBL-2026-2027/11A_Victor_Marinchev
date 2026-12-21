@@ -249,6 +249,32 @@ button:focus-visible {
 	box-shadow: inset 0 0 0 1px var(--accent);
 }
 
+/* Separate rounded buttons: a stop may have many lines, and they wrap to new rows. */
+.segmented.chips {
+	gap: 8px;
+	margin: 4px 0 12px;
+}
+
+.segmented.chips label,
+.segmented.chips label:last-of-type {
+	border-left: 1px solid var(--axis);
+	border-radius: 999px;
+	min-height: 38px;
+}
+
+.segmented.chips label:has(input:checked) {
+	border-color: var(--accent);
+}
+
+.route-picker {
+	margin-top: 12px;
+}
+
+/* A stop on the map opens its timetable. */
+.leaflet-interactive.map-stop {
+	cursor: pointer;
+}
+
 /* ---- Tabs ---- */
 
 .tabs {

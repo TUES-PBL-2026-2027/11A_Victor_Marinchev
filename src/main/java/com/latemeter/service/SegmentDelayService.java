@@ -61,18 +61,31 @@ public class SegmentDelayService {
 	 * one after the other.
 	 */
 	public LineSegments segments(LineKey line, DayType dayType, DateRange period) {
+		List<LineRoute> routes = routes(line, dayType);
+		if (routes.isEmpty()) {
+			return new LineSegments(line, List.of());
+		}
+		Map<SegmentKey, Map<Integer, List<Added>>> added = addedDelays(line, dayType, period);
+		return new LineSegments(line, routes.stream().map(route -> direction(route, added)).toList());
+	}
+
+	/**
+	 * The directions of the heat map without the delays, so that a stop chosen along a route on
+	 * the page is on the same route as on the map.
+	 *
+	 * @return the most frequent route first; none if the line has no active trips of the day type
+	 */
+	public List<LineRoute> routes(LineKey line, DayType dayType) {
 		List<Variant> variants = directions(line, dayType);
 		if (variants.isEmpty()) {
-			return new LineSegments(line, List.of());
+			return List.of();
 		}
 		Map<Integer, Stop> stopsById = stops
 				.findByIds(variants.stream().flatMap(v -> v.stopIds().stream()).collect(Collectors.toSet())).stream()
 				.collect(Collectors.toMap(Stop::id, Function.identity()));
-		Map<SegmentKey, Map<Integer, List<Added>>> added = addedDelays(line, dayType, period);
-		List<RouteDirection> directions = variants.stream()
-				.map(variant -> direction(variant, stopsById, added))
+		return variants.stream()
+				.map(variant -> new LineRoute(variant.trips(), variant.stopIds().stream().map(stopsById::get).toList()))
 				.toList();
-		return new LineSegments(line, directions);
 	}
 
 	/** The stops of a route variant in order, and how many active trips run it. */
@@ -185,20 +198,19 @@ public class SegmentDelayService {
 		return result;
 	}
 
-	private RouteDirection direction(Variant variant, Map<Integer, Stop> stopsById,
-			Map<SegmentKey, Map<Integer, List<Added>>> added) {
-		List<Integer> ids = variant.stopIds();
-		List<SegmentDelay> segments = IntStream.range(1, ids.size())
+	private RouteDirection direction(LineRoute route, Map<SegmentKey, Map<Integer, List<Added>>> added) {
+		List<Stop> along = route.stops();
+		List<SegmentDelay> segments = IntStream.range(1, along.size())
 				.mapToObj(i -> {
 					Map<Integer, List<Added>> byHour = added
-							.getOrDefault(new SegmentKey(ids.get(i - 1), ids.get(i)), Map.of());
+							.getOrDefault(new SegmentKey(along.get(i - 1).id(), along.get(i).id()), Map.of());
 					List<HourlyDelay> hours = IntStream.range(0, HOURS)
 							.mapToObj(hour -> hourly(hour, byHour.getOrDefault(hour, List.of())))
 							.toList();
-					return new SegmentDelay(stopsById.get(ids.get(i - 1)), stopsById.get(ids.get(i)), hours);
+					return new SegmentDelay(along.get(i - 1), along.get(i), hours);
 				})
 				.toList();
-		return new RouteDirection(variant.trips(), ids.stream().map(stopsById::get).toList(), segments);
+		return new RouteDirection(route.trips(), along, segments);
 	}
 
 	private HourlyDelay hourly(int hour, List<Added> inHour) {

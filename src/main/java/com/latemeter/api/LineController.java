@@ -18,7 +18,10 @@ import com.latemeter.service.LineStatistics;
 import com.latemeter.service.SegmentDelayService;
 import com.latemeter.service.TrackedLines;
 
-/** The tracked lines, use case 2 (the delays of a line by hour) and the heat map of a line. */
+/**
+ * The tracked lines, use case 2 (the delays of a line by hour), the heat map of a line and its
+ * directions with their stops.
+ */
 @RestController
 @RequestMapping("/api/lines")
 public class LineController {
@@ -73,6 +76,22 @@ public class LineController {
 		DateRange period = RequestParameters.period(from, to, today);
 		return LineSegmentsDto.of(segments.segments(line, chosenDayType, period), chosenDayType, period.from(),
 				period.to());
+	}
+
+	/**
+	 * The directions of the heat map with their stops in order, without delays: for choosing a
+	 * stop along the route. Needs no period, as it comes from the timetable only.
+	 *
+	 * @param type    e.g. TRAM; case ignored
+	 * @param dayType WEEKDAY or WEEKEND; by default the type of today's date
+	 */
+	@GetMapping("/{type}/{number}/directions")
+	public LineDirectionsDto directions(@PathVariable("type") String type, @PathVariable("number") String number,
+			@RequestParam(name = "dayType", required = false) String dayType) {
+		LineKey line = trackedLines.find(type, number).orElseThrow(() -> new ApiException(ErrorCode.UNKNOWN_LINE));
+		DayType chosenDayType = RequestParameters.dayType(dayType, LocalDate.now(clock));
+		return new LineDirectionsDto(LineDto.of(line), chosenDayType,
+				segments.routes(line, chosenDayType).stream().map(LineDirectionsDto.Direction::of).toList());
 	}
 
 	private static LineStatisticsDto.DayTypeHours dayTypeHours(LineStatistics result, DayType dayType) {

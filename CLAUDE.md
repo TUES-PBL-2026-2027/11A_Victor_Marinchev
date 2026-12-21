@@ -94,14 +94,12 @@ in pom.xml (or the library's source code), not memory or old examples.
 - Trip history (step 10): `/api/stops/{id}/lines/{type}/{number}/history?time=HH:MM:SS` (clock
   time, strict), same dayType/mode/period; days by date + the trip's estimate, as in its row.
   Page: the row opens a bar chart by day (early below zero) + dashed line of the chosen mode.
-- Heat map (step 11): `/api/lines/{type}/{number}/segments`, both directions × 24 hours. Added delay =
-  delay at N − delay at the previous stop of the same trip and day; neighbours only (a skipped stop
-  counts for neither segment); median, min 3. Direction without schema change: most frequent variant,
-  then the most frequent ending elsewhere. Map: local Leaflet + OSM tiles, straight segments,
-  <−30 blue, ≤15 green, ≤45 yellow, ≤90 orange, >90 red (s); dark grey dashed NOT_ENOUGH_DATA. History, not live.
-  Tiles grey by default (CSS filter on the tile pane only); switch to colour, remembered in the browser.
-- Stop search: stops of active trips, code or part of the name, case ignored, at most 20;
-  the URL uses the internal stop id.
+- Heat map (step 11): `/api/lines/{type}/{number}/segments`, 2 directions × 24 h. Added delay = delay at N
+  − at the previous stop, same trip and day, neighbours only; median, min 3. Directions: most frequent variant,
+  then the most frequent ending elsewhere. Local Leaflet + OSM tiles; colours and grey tiles: DECISIONS.md.
+- Stop choice: search (stops of active trips, code or part of the name, case ignored, at most 20), line →
+  direction → stop (`/directions`, the map's routes) or a map stop click (→ filter on that line; "All" + each
+  line, hidden for one line). Address `#stop/{id}?line=TRAM-20` (internal id; + dayType, mode when chosen).
 - The web page has a BG/EN switch: Bulgarian by default, remembered in the browser,
   two dictionaries in the static page (step 8). The API returns data and error codes
   (e.g. NOT_ENOUGH_DATA), never sentences (steps 6–7). Stop names are not translated.
@@ -138,8 +136,4 @@ in pom.xml (or the library's source code), not memory or old examples.
   No session details – the code history is in Git.
 
 ## Progress
-Steps 1–8 done; 9 (demo mode + README) is done except the demo data, chosen when the
-recording ends. Steps 10 (estimate by trip + a trip day by day) and 11 (heat map of a line)
-are done, checked on port 8081; the realistic timetable is now by trip only (FEW_DATA for 1–2
-days), and the statistics show trips and days. Next: 12 – final review and preparation for the defence.
-Details: docs/STATUS.md
+Steps 1–11 done (9: demo data after the recording). Next: 12 – final review, defence. Details: docs/STATUS.md

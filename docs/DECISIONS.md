@@ -619,3 +619,36 @@ Check on port 8081 in a temporary schema (dropped afterwards), demo mode with th
 | Ranking | bus 305 last: 10:33, 1410 observations, 66 trips, 1 day |
 | Heat map | trips = observations in every cell of bus 305 |
 | Page (headless Edge) | texts in BG and EN, the counts in the table and the tooltip; 375 px without page scroll; no script errors |
+
+## 2026-12-21 – An easier choice of the stop in the realistic timetable
+- **Three ways lead to the same table:** the search, line → direction → stop along the route,
+  and a click on a stop of the delay map. Choosing by line, or on the map, sets the line filter
+  on that line; the search shows all lines. Reason: a passenger often knows the line, not the
+  code or the exact name of the stop.
+- **A line filter above the table: "All" and one button per line of the stop,** hidden at a stop
+  of one line. The summary counts the rows shown. A line that does not stop there (an old link)
+  falls back to "All".
+- **The directions come from a new endpoint, `GET /api/lines/{type}/{number}/directions`,** the
+  same routes as the heat map (`SegmentDelayService.routes`, one code path), but with the stops
+  only. Rejected: reusing `/segments`, which also computes 24 hours of added delays for every
+  segment and needs a period, only to list stops.
+- **The choice is in the address: `#stop/204?line=TROLLEYBUS-6`,** plus `dayType` and `mode` only
+  when chosen, so F5 and a shared link show the same table. The internal stop id, as agreed for
+  the search. `history.replaceState`, not `pushState`: the address follows the page without
+  filling the Back button with every click, as with the tabs. Rejected: a query string before the
+  `#`, which would reach the server and need a change there for a static page.
+- **The map click has a keyboard alternative:** the route picker does the same with ordinary
+  select boxes. A larger invisible circle over each stop makes it easy to tap on a phone.
+
+Check on port 8081 in a temporary schema (dropped afterwards), demo mode with the recording of
+21 December only, next to the running collector, in headless Edge:
+
+| Question | Result |
+|---|---|
+| `/directions` | all 9 lines have two directions; an unknown line 404, a wrong `dayType` 400 |
+| Stop 1806, filter "Trolleybus 6" | 85 of 270 rows, address `#stop/204?line=TROLLEYBUS-6`, picker on direction "ПК Спартак → Люлин-3", stop 5 |
+| F5 | the same filter, picker and rows |
+| Route picker: tram 20, second direction, stop 5 | stop 0026, filter "Tram 20" |
+| Map: trolleybus 5, weekend, 6th stop | stop 2327, `?line=TROLLEYBUS-5&dayType=WEEKEND`, same direction in the picker |
+| Link with a line not at the stop; unknown stop | "All" and the address without the line; "No such stop." |
+| BG and EN, 375 px | no page scroll, no script errors |
