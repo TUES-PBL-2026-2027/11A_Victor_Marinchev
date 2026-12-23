@@ -729,3 +729,36 @@ Check on port 8081 in a temporary schema (dropped afterwards), demo mode with th
   the realistic timetable of 305 would show both. Rejected: a shorter window (loses the regular trips
   over a break) and choosing one service per line and day type (the GTFS does not say which one
   replaces which). To be looked at again before such a change, if the project is still running.
+
+## 2026-12-23 – Realistic timetable: why a trip has no data
+- **A row without any day says why, when the data can tell; otherwise "no data" as before.**
+  In the weekday data of 21–23 December, apart from the holiday trips, 4261 rows of trips that
+  were measured elsewhere had no day: 3980 at the first or last stop, 191 at a stop without
+  positions (НДК 1139: 99 rows of trolleybus 5, 86 of trolleybus 7), 88 at the second stop near
+  the terminal (Люлин-3 0651/0652, the trip appears in the feed after it), 2 others. "No data"
+  alone looked like a fault of the program.
+- **The API gives a code, `noData`, the page the sentence (BG/EN):** `FIRST_STOP` "starts here –
+  not measured"; `LAST_STOP` "last stop of the trip – not measured"; `STOP_NOT_MEASURED` "not
+  measured here – vehicles send no position"; `MEASURED_ELSEWHERE` "measured at other stops, but
+  not here". Only for a row with 0 days; null otherwise.
+- **The rules, in this order:** first stop of the trip; last stop; no trip of the line (the day
+  type) has an arrival at this stop in the period, while this trip has arrivals at the stops just
+  before and after → `STOP_NOT_MEASURED` (the same idea as the heat map's crossing); the trip has
+  arrivals at any other stop → `MEASURED_ELSEWHERE`. The neighbours keep the second stop of a
+  route out of `STOP_NOT_MEASURED`: its previous stop, the first, is never measured.
+- **Only the stop times and arrivals of the rows without data are read** (`findByTrips` on the
+  observations, a new repository method in the contract), not the whole line: a few dozen trips.
+- **No schema change.** Rejected for now: "does not run in the period" and "not seen in the ЦГМ
+  data" — they need the service dates in the database (a new migration). The holiday trips that
+  caused most empty rows are no longer imported (the entry above).
+
+Check on port 8081 in a temporary schema (dropped afterwards), demo mode with the recording of
+21–23 December (106,507 arrivals, 0 unknown trips), in headless Edge:
+
+| Stop, weekday | Rows |
+|---|---|
+| НДК (1139) | 99 trolleybus 5 + 86 trolleybus 7, all "not measured here – vehicles send no position" |
+| Люлин-3 (0651) | 73 "measured at other stops, but not here", 14 with 1–2 days |
+| Люлин-3 – УХО (0610), terminal | 173 "starts here", 173 "last stop of the trip" |
+| Невродиспансер (0494), bus 280 | 180 rows, all with days: the 78 holiday trips are gone |
+| Page | BG and EN; at 375 px the sentence wraps in its column, no page scroll, no script errors |

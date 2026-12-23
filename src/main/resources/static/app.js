@@ -834,12 +834,17 @@
 	 */
 	const minuteText = (clockTime) => clockTime.slice(0, 5);
 
-	/** Expected time, exact delay and days; with 1–2 days the values are grey and marked. */
+	/**
+	 * Expected time, exact delay and days; with 1–2 days the values are grey and marked. Without
+	 * any day, the reason instead of "no data" when the API knows it.
+	 */
 	function estimateCells(arrival) {
 		const days = { text: String(arrival.observations), className: "number" };
 		if (arrival.status === "NOT_ENOUGH_DATA") {
-			return [{ text: t("stop.noData"), className: "muted number nowrap" }, { text: "—", className: "muted number" },
-				days];
+			const noData = arrival.noData
+				? { text: t(`noData.${arrival.noData}`), className: "muted reason" }
+				: { text: t("stop.noData"), className: "muted number nowrap" };
+			return [noData, { text: "—", className: "muted number" }, days];
 		}
 		const few = arrival.status === "FEW_DATA";
 		const tone = few ? " muted" : "";

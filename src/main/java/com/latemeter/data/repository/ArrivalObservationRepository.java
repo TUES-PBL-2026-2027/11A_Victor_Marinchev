@@ -2,6 +2,7 @@ package com.latemeter.data.repository;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 
 import com.latemeter.model.ArrivalObservation;
 import com.latemeter.model.LineKey;
@@ -27,4 +28,7 @@ public interface ArrivalObservationRepository {
 
 	/** Both dates are inclusive. */
 	List<ArrivalObservation> findByStop(int stopId, LocalDate from, LocalDate to);
+
+	/** Both dates are inclusive; every stop of the trips. */
+	List<ArrivalObservation> findByTrips(Set<Integer> tripIds, LocalDate from, LocalDate to);
 }

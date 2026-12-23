@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -77,6 +78,19 @@ public class JdbcArrivalObservationRepository implements ArrivalObservationRepos
 				  AND o.service_date BETWEEN :from AND :to
 				""" + ORDER)
 				.param("stopId", stopId)
+				.param("from", from)
+				.param("to", to)
+				.query(JdbcArrivalObservationRepository::mapObservation)
+				.list();
+	}
+
+	@Override
+	public List<ArrivalObservation> findByTrips(Set<Integer> tripIds, LocalDate from, LocalDate to) {
+		return jdbc.sql(SELECT_WITH_SCHEDULE + """
+				WHERE o.trip_id = ANY(:tripIds)
+				  AND o.service_date BETWEEN :from AND :to
+				""" + ORDER)
+				.param("tripIds", tripIds.toArray(Integer[]::new))
 				.param("from", from)
 				.param("to", to)
 				.query(JdbcArrivalObservationRepository::mapObservation)

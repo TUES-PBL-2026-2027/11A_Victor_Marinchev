@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
 
 import com.latemeter.data.repository.ArrivalObservationRepository;
@@ -51,6 +52,11 @@ public final class InMemoryArrivalObservationRepository implements ArrivalObserv
 			Route route = db.routes.get(trip.routeId());
 			return route.lineKey().equals(line);
 		});
+	}
+
+	@Override
+	public List<ArrivalObservation> findByTrips(Set<Integer> tripIds, LocalDate from, LocalDate to) {
+		return find(from, to, stopTime -> tripIds.contains(stopTime.tripId()));
 	}
 
 	@Override

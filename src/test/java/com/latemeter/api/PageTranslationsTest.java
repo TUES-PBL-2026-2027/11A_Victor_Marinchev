@@ -29,6 +29,7 @@ import org.springframework.core.io.ClassPathResource;
 import com.latemeter.model.DayType;
 import com.latemeter.model.VehicleType;
 import com.latemeter.service.EstimateStatus;
+import com.latemeter.service.NoDataReason;
 
 /**
  * The page translates every code the API returns, so a code without a translation would
@@ -91,6 +92,7 @@ class PageTranslationsTest {
 		List<String> required = new ArrayList<>();
 		required.addAll(prefixed("error.", ErrorCode.values()));
 		required.addAll(prefixed("status.", EstimateStatus.values()));
+		required.addAll(prefixed("noData.", NoDataReason.values()));
 		required.addAll(prefixed("vehicle.", VehicleType.values()));
 		required.addAll(prefixed("dayType.", DayType.values()));
 		required.addAll(prefixed("mode.", EstimateMode.values()));

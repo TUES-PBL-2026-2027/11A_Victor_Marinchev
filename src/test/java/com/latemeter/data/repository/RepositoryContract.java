@@ -157,6 +157,30 @@ public abstract class RepositoryContract {
 	}
 
 	@Test
+	void observationsOfTripsAreFoundAtEveryStopInThePeriod() {
+		Fixture f = fixture();
+		Stop next = repos.stops().upsert(new Stop(null, "S2", "0002", "Орлов мост", 42.69, 23.33));
+		repos.stopTimes().upsertAll(List.of(new StopTime(f.trip().id(), 1, next.id(), ServiceTime.parse("25:15:00"))));
+		Trip other = trip("T2", f.route(), DayType.WEEKDAY, true);
+		repos.stopTimes().upsertAll(List.of(new StopTime(other.id(), 0, f.stop().id(), ServiceTime.parse("08:00:00"))));
+		repos.observations().save(observation(f.trip(), 0, sofia(16, 1, 12)));
+		repos.observations().save(observation(f.trip(), 1, sofia(16, 1, 16)));
+		repos.observations().save(new ArrivalObservation(null, f.trip().id(), 0, SERVICE_DATE.plusDays(1),
+				ServiceTime.parse("25:10:00"), sofia(17, 1, 11)));
+		repos.observations().save(new ArrivalObservation(null, other.id(), 0, SERVICE_DATE,
+				ServiceTime.parse("08:00:00"), sofia(15, 8, 1)));
+
+		List<ArrivalObservation> found = repos.observations().findByTrips(Set.of(f.trip().id()), SERVICE_DATE,
+				SERVICE_DATE);
+
+		assertEquals(List.of(0, 1), found.stream().map(ArrivalObservation::stopSequence).toList());
+		assertEquals(ServiceTime.parse("25:15:00"), found.get(1).scheduledArrival());
+		assertEquals(4, repos.observations()
+				.findByTrips(Set.of(f.trip().id(), other.id()), SERVICE_DATE, SERVICE_DATE.plusDays(1)).size());
+		assertEquals(List.of(), repos.observations().findByTrips(Set.of(), SERVICE_DATE, SERVICE_DATE));
+	}
+
+	@Test
 	void upsertKeepsIdAndUpdatesFields() {
 		Stop first = repos.stops().upsert(new Stop(null, "S1", "0001", "НДК", 42.684512, 23.318611));
 

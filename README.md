@@ -101,7 +101,7 @@ The reasons behind these and other decisions are in [docs/DECISIONS.md](docs/DEC
 | `GET /api/lines` | the tracked lines |
 | `GET /api/lines/{type}/{number}/statistics` | delays by hour, e.g. `/api/lines/TRAM/20/statistics` |
 | `GET /api/stops?query=...` | stops by code or part of the name, at most 20 |
-| `GET /api/stops/{id}/timetable` | realistic timetable; `dayType=WEEKDAY\|WEEKEND`, `mode=median\|percentile`; `observations` of a row are days; `status` `OK` (3+ days), `FEW_DATA` (1–2, with a value) or `NOT_ENOUGH_DATA` (none) |
+| `GET /api/stops/{id}/timetable` | realistic timetable; `dayType=WEEKDAY\|WEEKEND`, `mode=median\|percentile`; `observations` of a row are days; `status` `OK` (3+ days), `FEW_DATA` (1–2, with a value) or `NOT_ENOUGH_DATA` (none); with none, `noData` says why if known: `FIRST_STOP`, `LAST_STOP`, `STOP_NOT_MEASURED` (no trip of the line measured here, this one just before and after), `MEASURED_ELSEWHERE` |
 | `GET /api/stops/{id}/lines/{type}/{number}/history?time=08:30:00` | one trip at the stop day by day, with its estimate; same `dayType` and `mode` |
 | `GET /api/ranking` | lines from the most to the least punctual |
 | `GET /api/lines/{type}/{number}/segments` | heat map: one or two directions, each with its stops (with coordinates) and, for every pair of neighbouring stops, the median added delay for each hour 0–23; a segment across a stop with no arrival in the period, between two that have some, names it in `viaStopId` (otherwise `null`); `dayType` as above |

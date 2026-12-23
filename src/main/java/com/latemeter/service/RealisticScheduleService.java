@@ -6,10 +6,12 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.BinaryOperator;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import com.latemeter.data.repository.ArrivalObservationRepository;
 import com.latemeter.data.repository.RouteRepository;
@@ -21,7 +23,7 @@ import com.latemeter.model.DayType;
 import com.latemeter.model.LineKey;
 import com.latemeter.model.Route;
 import com.latemeter.model.ScheduledVisit;
-import com.latemeter.model.ServiceTime;
+import com.latemeter.model.StopTime;
 import com.latemeter.model.Trip;
 import com.latemeter.service.estimation.DelayEstimator;
 
@@ -53,7 +55,7 @@ public class RealisticScheduleService {
 	 * The rows are the active trips of the day type, ordered by scheduled time. A row is
 	 * estimated only from its own trip (line, stop, scheduled clock time, day type), one arrival
 	 * per day of the period: OK from 3 days, FEW_DATA from 1 or 2. Observations of trips that are
-	 * no longer in the timetable count too.
+	 * no longer in the timetable count too. A row without any day says why, if the data can tell.
 	 */
 	public List<RealisticArrival> timetable(int stopId, DayType dayType, DateRange period,
 			DelayEstimator estimator) {
@@ -63,15 +65,63 @@ public class RealisticScheduleService {
 		}
 		Map<TripKey, List<ArrivalObservation>> byTrip = firstArrivalPerDay(observed(stopId, dayType, period));
 		Map<TripKey, DelayEstimate> estimates = new HashMap<>();
+		Function<ScheduledVisit, DelayEstimate> estimateOf = visit -> estimates.computeIfAbsent(TripKey.of(visit),
+				key -> estimate(byTrip.getOrDefault(key, List.of()), estimator));
+		Set<LineKey> measuredHere = byTrip.keySet().stream().map(TripKey::line).collect(Collectors.toSet());
+		Map<StopTime, NoDataReason> reasons = noDataReasons(
+				visits.stream().filter(visit -> estimateOf.apply(visit).observations() == 0).toList(), measuredHere,
+				period);
 		return visits.stream()
-				.map(visit -> {
-					LineKey line = visit.route().lineKey();
-					ServiceTime scheduled = visit.stopTime().scheduledArrival();
-					DelayEstimate estimate = estimates.computeIfAbsent(new TripKey(line, scheduled.clockTime()),
-							key -> estimate(byTrip.getOrDefault(key, List.of()), estimator));
-					return new RealisticArrival(line, visit.trip().headsign(), scheduled, estimate);
-				})
+				.map(visit -> new RealisticArrival(visit.route().lineKey(), visit.trip().headsign(),
+						visit.stopTime().scheduledArrival(), estimateOf.apply(visit), reasons.get(visit.stopTime())))
 				.toList();
+	}
+
+	/**
+	 * Reads only the stop times and the arrivals of these trips, not of their whole lines. A stop
+	 * without positions is told apart from a missed arrival by the stops just before and after.
+	 *
+	 * @param measuredHere the lines with any arrival at this stop in the period
+	 */
+	private Map<StopTime, NoDataReason> noDataReasons(List<ScheduledVisit> unmeasured, Set<LineKey> measuredHere,
+			DateRange period) {
+		if (unmeasured.isEmpty()) {
+			return Map.of();
+		}
+		Set<Integer> tripIds = unmeasured.stream().map(visit -> visit.trip().id()).collect(Collectors.toSet());
+		Map<Integer, List<StopTime>> routesOf = stopTimes.findByTrips(tripIds).stream()
+				.collect(Collectors.groupingBy(StopTime::tripId));
+		Map<Integer, Set<Integer>> seenAt = observations.findByTrips(tripIds, period.from(), period.to()).stream()
+				.collect(Collectors.groupingBy(ArrivalObservation::tripId,
+						Collectors.mapping(ArrivalObservation::stopSequence, Collectors.toSet())));
+		Map<StopTime, NoDataReason> reasons = new HashMap<>();
+		for (ScheduledVisit visit : unmeasured) {
+			List<StopTime> route = routesOf.get(visit.trip().id());
+			Set<Integer> seen = seenAt.getOrDefault(visit.trip().id(), Set.of());
+			int at = IntStream.range(0, route.size())
+					.filter(i -> route.get(i).stopSequence() == visit.stopTime().stopSequence())
+					.findFirst()
+					.orElseThrow();
+			NoDataReason reason = null;
+			if (at == 0) {
+				reason = NoDataReason.FIRST_STOP;
+			}
+			else if (at == route.size() - 1) {
+				reason = NoDataReason.LAST_STOP;
+			}
+			else if (!measuredHere.contains(visit.route().lineKey())
+					&& seen.contains(route.get(at - 1).stopSequence())
+					&& seen.contains(route.get(at + 1).stopSequence())) {
+				reason = NoDataReason.STOP_NOT_MEASURED;
+			}
+			else if (!seen.isEmpty()) {
+				reason = NoDataReason.MEASURED_ELSEWHERE;
+			}
+			if (reason != null) {
+				reasons.put(visit.stopTime(), reason);
+			}
+		}
+		return reasons;
 	}
 
 	/**
@@ -95,6 +145,10 @@ public class RealisticScheduleService {
 
 	/** The stop and the day type are the same for every key here. */
 	private record TripKey(LineKey line, LocalTime clockTime) {
+
+		static TripKey of(ScheduledVisit visit) {
+			return new TripKey(visit.route().lineKey(), visit.stopTime().scheduledArrival().clockTime());
+		}
 	}
 
 	private record Seen(LineKey line, ArrivalObservation observation) {

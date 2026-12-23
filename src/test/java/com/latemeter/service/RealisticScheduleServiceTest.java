@@ -14,10 +14,12 @@ import static com.latemeter.service.AnalysisFixture.notEnough;
 import static com.latemeter.service.AnalysisFixture.ok;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -224,6 +226,49 @@ class RealisticScheduleServiceTest {
 			assertEquals(notEnough(0), r.estimate());
 			assertEquals(Optional.empty(), r.expected());
 		});
+	}
+
+	@Test
+	void tripWithoutAnyDaySaysWhyWhenTheDataCanTell() {
+		Stop before = f.stop("Преди");
+		Stop here = f.stop("Тук");
+		Stop after = f.stop("След");
+		Stop end = f.stop("Край");
+		List<Stop> through = List.of(before, here, after, end);
+		Trip silentHere = f.trip(TRAM_5, DayType.WEEKDAY, through, "12:00:00", "12:02:00", "12:04:00", "12:06:00");
+		f.arrived(silentHere, 1, MON, "12:01:00"); // seen just before ...
+		f.arrived(silentHere, 3, MON, "12:05:00"); // ... and just after, never here
+		Trip seenFarther = f.trip(TRAM_5, DayType.WEEKDAY, List.of(before, here, after, end, f.stop("Далече")),
+				"13:00:00", "13:02:00", "13:04:00", "13:06:00", "13:08:00");
+		f.arrived(seenFarther, 4, MON, "13:07:00");
+		f.trip(TRAM_5, DayType.WEEKDAY, List.of(here, after), "14:00:00", "14:02:00");
+		f.trip(TRAM_5, DayType.WEEKDAY, List.of(before, here), "15:00:00", "15:02:00");
+		f.trip(TRAM_5, DayType.WEEKDAY, through, "16:00:00", "16:02:00", "16:04:00", "16:06:00"); // never seen
+		// Another line measured here does not tell anything about tram 5.
+		Trip trolleybus = f.trip(TROLLEYBUS_5, DayType.WEEKDAY, List.of(here), "12:30:00");
+		f.arrived(trolleybus, 1, MON, "12:31:00");
+
+		List<RealisticArrival> rows = service.timetable(here.id(), DayType.WEEKDAY, WEEK, MEDIAN);
+
+		assertEquals(Arrays.asList(NoDataReason.STOP_NOT_MEASURED, null, NoDataReason.MEASURED_ELSEWHERE,
+				NoDataReason.FIRST_STOP, NoDataReason.LAST_STOP, null),
+				rows.stream().map(RealisticArrival::noData).toList());
+		assertEquals(notEnough(0), rows.get(0).estimate());
+
+		// Once one trip of tram 5 is measured here, the stop sends positions: the silent trip only missed it.
+		Trip measured = f.trip(TRAM_5, DayType.WEEKDAY, through, "17:00:00", "17:02:00", "17:04:00", "17:06:00");
+		f.arrived(measured, 2, TUE, "17:03:00");
+		assertEquals(NoDataReason.MEASURED_ELSEWHERE,
+				service.timetable(here.id(), DayType.WEEKDAY, WEEK, MEDIAN).get(0).noData());
+	}
+
+	@Test
+	void reasonIsOnlyForATripWithoutAnyDay() {
+		RealisticArrival seen = new RealisticArrival(TRAM_5, null, ServiceTime.parse("08:00:00"), notEnough(0),
+				NoDataReason.FIRST_STOP);
+		assertEquals(NoDataReason.FIRST_STOP, seen.noData());
+		assertThrows(IllegalArgumentException.class, () -> new RealisticArrival(TRAM_5, null,
+				ServiceTime.parse("08:00:00"), few(1, min(2)), NoDataReason.FIRST_STOP));
 	}
 
 	@Test

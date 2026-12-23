@@ -632,6 +632,13 @@ th {
 	font-weight: 600;
 }
 
+/* Why a trip has no data, in the column of the expected time: a sentence, so it may wrap. */
+.reason {
+	text-align: right;
+	font-size: 0.85rem;
+	min-width: 8rem;
+}
+
 /* "via <stop> – not measured there" under the segment's name in the table. */
 .via {
 	display: block;

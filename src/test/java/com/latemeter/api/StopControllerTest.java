@@ -11,6 +11,7 @@ import static com.latemeter.service.AnalysisFixture.WED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -23,6 +24,7 @@ import com.latemeter.model.Trip;
 import com.latemeter.model.VehicleType;
 import com.latemeter.service.AnalysisFixture;
 import com.latemeter.service.EstimateStatus;
+import com.latemeter.service.NoDataReason;
 import com.latemeter.service.RealisticScheduleService;
 import com.latemeter.service.StopService;
 import com.latemeter.service.TrackedLines;
@@ -44,7 +46,9 @@ class StopControllerTest {
 	@BeforeEach
 	void tramFiveAtTheStop() {
 		Trip tram0805 = f.trip(TRAM_5, DayType.WEEKDAY, "08:05:00");
-		f.trip(TRAM_5, DayType.WEEKDAY, "25:10:00");
+		// In the middle of its route, never seen anywhere: no reason can be given.
+		f.trip(TRAM_5, DayType.WEEKDAY, List.of(f.stop("Преди"), f.stop, f.stop("След")), "25:05:00", "25:10:00",
+				"25:15:00");
 		Trip weekend0830 = f.trip(TRAM_5, DayType.WEEKEND, "08:30:00");
 		f.arrived(tram0805, MON, "08:06:00");
 		f.arrived(tram0805, TUE, "08:07:00");
@@ -69,10 +73,25 @@ class StopControllerTest {
 		assertEquals(MON, dto.from());
 		assertEquals(SUN, dto.to());
 		assertEquals(List.of(
-				new TimetableRowDto(TRAM_5_DTO, "Център", "08:05:00", "08:07:00", EstimateStatus.OK, 3, 120L),
+				new TimetableRowDto(TRAM_5_DTO, "Център", "08:05:00", "08:07:00", EstimateStatus.OK, 3, 120L, null),
 				// 25:10:00 in the timetable is 01:10 on the clock; it stays last, as the last trip of the day.
-				new TimetableRowDto(TRAM_5_DTO, "Център", "01:10:00", null, EstimateStatus.NOT_ENOUGH_DATA, 0, null)),
+				new TimetableRowDto(TRAM_5_DTO, "Център", "01:10:00", null, EstimateStatus.NOT_ENOUGH_DATA, 0, null,
+						null)),
 				dto.arrivals());
+	}
+
+	@Test
+	void tripWithoutAnyDaySaysWhyWhenItIsKnown() {
+		Trip seenLater = f.trip(TRAM_5, DayType.WEEKDAY, List.of(f.stop("Преди"), f.stop, f.stop("След")),
+				"09:00:00", "09:05:00", "09:10:00");
+		f.arrived(seenLater, 3, MON, "09:12:00");
+		f.trip(TRAM_5, DayType.WEEKDAY, List.of(f.stop, f.stop("След")), "10:00:00", "10:05:00");
+
+		TimetableDto dto = controllerOn(SUN).timetable(stopId, "WEEKDAY", null, "2026-12-14", "2026-12-20");
+
+		// 08:05 has days; 09:05 was measured at its last stop only; 10:00 starts here; 01:10 never seen.
+		assertEquals(Arrays.asList(null, NoDataReason.MEASURED_ELSEWHERE, NoDataReason.FIRST_STOP, null),
+				dto.arrivals().stream().map(TimetableRowDto::noData).toList());
 	}
 
 	@Test
@@ -102,7 +121,7 @@ class StopControllerTest {
 		assertEquals(DayType.WEEKEND, weekend.dayType());
 		// One day: a value, but marked as few data.
 		assertEquals(List.of(new TimetableRowDto(TRAM_5_DTO, "Център", "08:30:00", "08:31:00",
-				EstimateStatus.FEW_DATA, 1, 60L)), weekend.arrivals());
+				EstimateStatus.FEW_DATA, 1, 60L, null)), weekend.arrivals());
 	}
 
 	@Test

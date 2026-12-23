@@ -69,9 +69,9 @@ in pom.xml (or the library's source code), not memory or old examples.
 - Use case 3: one row per active trip of the day type; the caller passes the DelayEstimator.
   Only by trip = line + stop + scheduled clock time + day type (not trip_id), the first arrival
   of each day; no fallback to the hour (removed, no `basis`). 3+ days OK; 1–2 days FEW_DATA with
-  the value (grey + "few data" tag on the page); none → NOT_ENOUGH_DATA ("no data"). Median or
-  percentile (nearest-rank, `latemeter.analysis.percentile` = 90). Page: expected time without
-  seconds (truncated: the minute on the clock), exact delay and number of days next to it.
+  the value (grey + "few data" tag); none → NOT_ENOUGH_DATA + `noData` if known (FIRST_STOP,
+  LAST_STOP, STOP_NOT_MEASURED, MEASURED_ELSEWHERE; shown instead of "no data"). Median or
+  percentile (nearest-rank, `latemeter.analysis.percentile` = 90). Page: time to the minute (truncated), delay, days.
 - Use case 4: median of the absolute delay via DelayEstimator; minimum 3, lines with fewer
   come last with NOT_ENOUGH_DATA; ties keep the order of application.yml.
 - Use cases 2, 4 and the heat map also give `trips` (trip_id + service date) and `days` (a

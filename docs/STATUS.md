@@ -1,7 +1,8 @@
 # LateMeter – status
 Last updated: 2026-12-23, after step 11, the realistic timetable by trip only, trips and
 days next to the observations, an easier choice of the stop, and the delay map across a stop
-that is never measured, and the import that keeps the regular trips over the holidays
+that is never measured; the import keeps the regular trips over the holidays, and a trip without
+data says why
 
 The program keeps the official timetable of nine lines up to date in its database.
 It also records when the vehicles of these lines reach their stops, and it can compute
@@ -23,8 +24,10 @@ Each tab says in a sentence or two what its number means.
 "Realistic timetable" finds a stop by its code or part of its name while you type and lists
 every trip with its scheduled time, the time to expect (to the minute), the exact delay in
 minutes and seconds, and on how many days the trip was seen; a trip seen on only 1 or 2 days is
-grey and marked "few data", and one never seen says "no data". A switch chooses the typical or
-the cautious (90%) estimate.
+grey and marked "few data". A trip never seen here says why when the data can tell: it starts
+here, it ends here, the vehicles send no position at this stop (НДК), or it was measured at
+other stops but not here; otherwise "no data". A switch chooses the typical or the cautious
+(90%) estimate.
 A stop can also be chosen by line, then direction, then the stop from a list in route order, or
 with a click on a stop on the delay map; buttons above the table show all lines of the stop or
 only one, and a stop chosen by line shows only that line. The address keeps the stop, the line
@@ -182,12 +185,12 @@ marked inactive instead of deleted, so the history is kept. Try it against the
 real database with `docker compose up -d`, then `./mvnw verify -Pit`.
 
 ### Automated tests
-`./mvnw test` runs 285 tests in a few seconds, without a database or internet
+`./mvnw test` runs 289 tests in a few seconds, without a database or internet
 access once the libraries are downloaded. They also check that the Bulgarian and the
 English texts of the page have the same entries, that every code the API can return
 has a translation, that every file the page loads is part of the program, each library
 with its license, and that the browser always gets the current page after an update
-instead of an old copy from its cache. `./mvnw verify -Pit` also runs 20
+instead of an old copy from its cache. `./mvnw verify -Pit` also runs 21
 integration tests against PostgreSQL, in a separate schema, so collected data is
 not touched.
 
