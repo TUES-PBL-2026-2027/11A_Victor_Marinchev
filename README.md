@@ -43,7 +43,7 @@ adding a line is one more entry there and a restart.
 The demo needs no internet, only the database. It imports a recorded timetable, replays
 recorded vehicle positions through the normal collection at startup, and treats the last
 recorded day as "today". It imports the services that ran on the recorded days, not those of
-the next 7 days, so that the trips of the first recorded days are known:
+the next 30 days, so that the trips of the first recorded days are known:
 
 ```sh
 docker compose up -d
@@ -129,8 +129,9 @@ checks that they behave like the JDBC ones. Integration tests use a separate sch
 
 ## Limitations
 
-- **No delays on days with a one-day timetable**, such as 31 December and 1 January: special
-  timetables are not imported.
+- **No delays on days with a special timetable**: a service with fewer than 5 dates, such as
+  1 January or the buses and trams on 29–31 December, is not imported, so the arrivals of its
+  trips are not recorded. Regular services have dozens of dates.
 - **No delays for the first and the last stop of a trip**: the published data does not show
   when a vehicle reaches them.
 - **The moment of arrival is known to about 15 seconds**, the interval between two downloads.

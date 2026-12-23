@@ -688,3 +688,44 @@ Check on port 8081 in a temporary schema (dropped afterwards), demo mode with th
 | First and last segment of every direction | still grey, 0 observations |
 | Page, 15:00 | row 9 "БУЛ. ПРАГА → УЛ. 6-ТИ СЕПТЕМВРИ / via … – not measured there", −0:25, 5 observations, 1 day; the tooltip says the same; 20 of 22 segments coloured |
 | BG and EN, 375 px | legend and text under it in both languages; no page scroll, no script errors |
+
+## 2026-12-23 – Import: services of the next 30 days with at least 5 dates
+- **Was "services that run in the next 7 days with more than one date"; now the next 30 days and
+  at least 5 dates.** Two problems over the holidays, both seen in the saved GTFS of 21–23 December:
+  - **A special weekday timetable among the regular one.** Bus 280 has a service of its own for
+    29–31 December, `16686308461` (156 trips, 3 dates, a copy of the weekend timetable). Its three
+    dates are weekdays, so it became WEEKDAY, and from the import of 23 December (29 December is in
+    the window) its trips stood between the regular ones in the realistic timetable: at stop 0494
+    towards Студентски град 78 rows "no data" (12:10, 12:22, 12:34 …) between rows with 3 days.
+    The same for 305, 604 and trams 11, 20, 22: 766 trips, about 17,600 rows. Trolleybuses have no
+    such service: their regular weekday one also runs on 29–31 December.
+  - **The regular weekday trips would be deactivated.** The weekday services of the buses and trams
+    run on 21–23 December and next on 4 January. The import of 24 December (window 24–30) would
+    find none of their dates and set their trips inactive until 29 December.
+- **Why 5 dates:** the special services of the tracked lines have 1–3 dates (1 January; 29–31
+  December for buses, 29–30 for trams; 31 December), the regular ones 38–331. **Why 30 days:** the
+  longest break of a regular service around the holidays is 24 December–3 January (11 days); 30
+  days also cover a longer break, such as a school holiday.
+- **Checked with the real selector on the three saved GTFS files:**
+
+  | Import day (file) | Old rule | New rule |
+  |---|---|---|
+  | 21 Dec (gtfs-2026-12-21) | 3119 trips | 3119 trips, the same services |
+  | 22 Dec (gtfs-2026-12-22) | 3119 | 3119, the same |
+  | 23 Dec (gtfs-2026-12-23) | 3885: + the 6 services of 29–31 Dec | 3119 |
+  | 24 Dec (gtfs-2026-12-23) | 2472: without the 6 regular weekday services of buses and trams | 3119 |
+  | 27 Dec (gtfs-2026-12-23) | 2472 | 3119 |
+
+  On every day the new rule picks exactly one weekday and one weekend service per line, the same
+  18 services.
+- **A trip that comes back is active again:** the import writes every trip it selects with
+  `active = true`, under the same key (a test for the import and the repository contract).
+- **Limitation:** on days with a special timetable the vehicles run trips that are not imported;
+  they are "unknown trips" and their arrivals are not recorded (README). Before: only 31 December
+  and 1 January.
+- **Cost:** a new regular timetable is imported up to 30 days before it starts, so for up to 30
+  days the old and the new one stand side by side. Example in the feed: bus 305 has a new weekday
+  service from 24 March 2027 (`8933945781`) and the current one ends on 23 March: from 23 February
+  the realistic timetable of 305 would show both. Rejected: a shorter window (loses the regular trips
+  over a break) and choosing one service per line and day type (the GTFS does not say which one
+  replaces which). To be looked at again before such a change, if the project is still running.

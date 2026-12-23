@@ -86,18 +86,63 @@ class ScheduleImportServiceTest {
 	}
 
 	@Test
-	void serviceMustRunFromTodayToSixDaysAhead() {
+	void serviceMustRunFromTodayTo29DaysAhead() {
 		LocalDate springStart = LocalDate.of(2027, 3, 24);
-		GtfsZip zip = GtfsZip.small().replace("calendar_dates.txt", "WD,20261223,1", "WD,20270320,1");
+		GtfsZip zip = GtfsZip.small()
+				.replace("calendar_dates.txt", "WD,20261223,1", "WD,20270301,1")
+				.replace("calendar_dates.txt", "SPRING,20270325,1",
+						"SPRING,20270325,1\nSPRING,20270326,1\nSPRING,20270329,1\nSPRING,20270330,1");
 
-		importOn(springStart.minusDays(7), zip);
+		importOn(springStart.minusDays(30), zip);
 		assertTrue(trips.findByGtfsTripId("604-SPRING").isEmpty());
 
-		importOn(springStart.minusDays(6), zip);
+		importOn(springStart.minusDays(29), zip);
 		assertTrue(trip("604-SPRING").active());
 
 		importOn(springStart.plusDays(1), zip);
 		assertTrue(trip("604-SPRING").active());
+	}
+
+	@Test
+	void specialServiceWithFewerThanFiveDatesIsNotImported() {
+		// Like 280 on 29-31 Dec 2026: a weekday timetable of its own, between the holidays.
+		String between = "ONE,20261229,1\nONE,20261230,1\nONE,20261231,1";
+		GtfsZip special = GtfsZip.small().replace("calendar_dates.txt", "ONE,20261218,1", between);
+		LocalDate wednesday = LocalDate.of(2026, 12, 23);
+
+		importOn(wednesday, special);
+		assertTrue(trips.findByGtfsTripId("604-ONE-DAY").isEmpty(), "3 dates");
+
+		importOn(wednesday, GtfsZip.small().replace("calendar_dates.txt", "ONE,20261218,1",
+				between + "\nONE,20270104,1\nONE,20270105,1"));
+		assertTrue(trip("604-ONE-DAY").active(), "5 dates");
+	}
+
+	@Test
+	void weekdayTripsStayActiveOverTheHolidays() {
+		// The weekday service runs until Wednesday 23 Dec and again from Monday 4 Jan.
+		GtfsZip zip = GtfsZip.small().replace("calendar_dates.txt", "WD,20261223,1", "WD,20261223,1\nWD,20270104,1");
+
+		importOn(LocalDate.of(2026, 12, 23), zip);
+		ImportReport report = importOn(LocalDate.of(2026, 12, 24), zip);
+
+		assertEquals(0, report.deactivatedTrips());
+		assertTrue(trip("604-WEEKDAY").active());
+		assertTrue(trip("604-WEEKEND").active());
+	}
+
+	@Test
+	void tripThatReturnsToTheTimetableIsActiveAgain() {
+		importOn(TODAY, GtfsZip.small());
+		int tripId = trip("604-WEEKEND").id();
+		importOn(TODAY, GtfsZip.small().replace("trips.txt", "604-WEEKEND,A91", "604-WEEKEND,A1"));
+		assertFalse(trip("604-WEEKEND").active());
+
+		ImportReport report = importOn(TODAY, GtfsZip.small());
+
+		assertEquals(0, report.deactivatedTrips());
+		assertTrue(trip("604-WEEKEND").active());
+		assertEquals(tripId, trip("604-WEEKEND").id());
 	}
 
 	@Test
@@ -106,7 +151,7 @@ class ScheduleImportServiceTest {
 		DateRange recorded = new DateRange(LocalDate.of(2026, 12, 20), LocalDate.of(2026, 12, 27));
 
 		importOn(LocalDate.of(2026, 12, 27), GtfsZip.small());
-		assertTrue(trips.findByGtfsTripId("604-WEEKDAY").isEmpty(), "today + 7 days leaves it out");
+		assertTrue(trips.findByGtfsTripId("604-WEEKDAY").isEmpty(), "today + 29 days leaves it out");
 
 		ImportReport report = importWith(ScheduleSelector.forDays(TRACKED, recorded), GtfsZip.small());
 

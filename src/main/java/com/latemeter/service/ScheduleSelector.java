@@ -26,17 +26,21 @@ public class ScheduleSelector {
 
 	/**
 	 * The feed also holds timetables for months ahead. Importing them would show
-	 * several timetables of the same line on top of each other.
+	 * several timetables of the same line on top of each other. A shorter window lost the
+	 * weekday trips over the holidays: they run on 23 December and next on 4 January.
 	 */
-	private static final int DAYS_AHEAD = 7;
+	private static final int DAYS_AHEAD = 30;
 
-	/** A service with a single date is a special timetable, e.g. for 1 January. */
-	private static final int MIN_SERVICE_DATES = 2;
+	/**
+	 * Special timetables have 1–3 dates (1 January; 29–31 December), regular ones dozens.
+	 * Imported, a special one shows up among the regular trips of its day type.
+	 */
+	private static final int MIN_SERVICE_DATES = 5;
 
 	private final Set<LineKey> trackedLines;
 	private final Supplier<DateRange> window;
 
-	/** The normal import: services that run from today to 6 days ahead, checked at every import. */
+	/** The normal import: services that run from today to 29 days ahead, checked at every import. */
 	public ScheduleSelector(Collection<LineKey> trackedLines, Clock clock) {
 		this(trackedLines, () -> {
 			LocalDate today = LocalDate.now(clock);

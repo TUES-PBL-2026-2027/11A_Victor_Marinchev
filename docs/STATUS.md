@@ -1,7 +1,7 @@
 # LateMeter – status
 Last updated: 2026-12-23, after step 11, the realistic timetable by trip only, trips and
 days next to the observations, an easier choice of the stop, and the delay map across a stop
-that is never measured
+that is never measured, and the import that keeps the regular trips over the holidays
 
 The program keeps the official timetable of nine lines up to date in its database.
 It also records when the vehicles of these lines reach their stops, and it can compute
@@ -159,8 +159,10 @@ At startup and every day at 04:30 the program downloads the timetable published 
 the Sofia Urban Mobility Centre and stores the nine tracked lines: about 3,100 trips
 and 400 stops. If the download fails or the file is damaged, the stored timetable
 stays as it was. Try it with `./mvnw spring-boot:run`: after about 20 seconds the
-log shows "Timetable import finished" with the numbers. Special one-day timetables,
-such as the one for 1 January, are left out.
+log shows "Timetable import finished" with the numbers. It keeps the timetables that
+run in the next 30 days on at least 5 dates, so the normal weekday trips stay over the
+holidays; special timetables with 1–3 dates, such as 1 January or 29–31 December, are
+left out, and their arrivals are not recorded.
 
 ### Measuring a delay
 Given a scheduled time and the real moment of arrival, the program computes the
@@ -180,7 +182,7 @@ marked inactive instead of deleted, so the history is kept. Try it against the
 real database with `docker compose up -d`, then `./mvnw verify -Pit`.
 
 ### Automated tests
-`./mvnw test` runs 283 tests in a few seconds, without a database or internet
+`./mvnw test` runs 285 tests in a few seconds, without a database or internet
 access once the libraries are downloaded. They also check that the Bulgarian and the
 English texts of the page have the same entries, that every code the API can return
 has a translation, that every file the page loads is part of the program, each library

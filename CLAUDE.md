@@ -49,8 +49,8 @@ in pom.xml (or the library's source code), not memory or old examples.
 - Day type: WEEKEND if more than half of the service's dates are Saturday or
   Sunday, otherwise WEEKDAY. The analysis takes it from the trip, not from the date.
 - Import at startup and daily at 04:30, in one transaction. Only tracked lines
-  that have trips; only services that run in the next 7 days and have more than
-  one date.
+  that have trips; only services that run in the next 30 days and have at least
+  5 dates (special timetables have 1–3).
 - Re-import: update and add; a trip missing from the new timetable → active=false.
   A known trip with a changed time or without a stop: warning in the log.
 - A tracked line missing from the timetable: warning in the log, continue.
@@ -59,8 +59,8 @@ in pom.xml (or the library's source code), not memory or old examples.
 - Arrival at stop N: the first snapshot in which stop_id changes from N to N+1, at the
   vehicle's timestamp; only a change actually seen counts (60 s limit). Not the first or
   last stop. Feed every 15 s. Details: DECISIONS.md, step 5.
-- The README must mention three limitations: no delays on days with a one-day
-  timetable (31 Dec, 1 Jan); no delays for the first and the last stop of a trip;
+- The README must mention three limitations: no delays on days with a special
+  timetable (under 5 dates: 29–31 Dec, 1 Jan); no delays for the first and the last stop of a trip;
   the moment of arrival is known to about 15 seconds.
 - A duplicate observation (same trip, stop and service date): the first one is kept.
 - Service date: start_date from the feed, otherwise the closest by timetable.
