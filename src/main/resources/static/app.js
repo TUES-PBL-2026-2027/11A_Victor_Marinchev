@@ -1266,12 +1266,17 @@
 		routeLayer.clearLayers();
 
 		const hour = state.mapHour;
-		const pieces = direction.segments.map((segment, index) => ({
-			from: direction.stops[index],
-			to: direction.stops[index + 1],
-			estimate: segment.hours[hour],
-		}));
-		const latLngs = (piece) => [[piece.from.latitude, piece.from.longitude], [piece.to.latitude, piece.to.longitude]];
+		// By place along the route, not by stop id: a loop passes a stop twice.
+		let at = 0;
+		const pieces = direction.segments.map((segment) => {
+			const from = direction.stops[at];
+			const via = segment.viaStopId == null ? null : direction.stops[at + 1];
+			at += via ? 2 : 1;
+			return { from, via, to: direction.stops[at], estimate: segment.hours[hour] };
+		});
+		const latLngs = (piece) => [piece.from, piece.via, piece.to].filter(Boolean)
+			.map((stop) => [stop.latitude, stop.longitude]);
+		const viaText = (piece) => t("map.via", { stop: piece.via.name });
 		// Three passes, so that no casing covers the colour of a neighbouring segment. The dashed
 		// grey gets a light casing: its gaps stay light and the dark dashes show on any map,
 		// also on the dark page without internet.
@@ -1290,6 +1295,7 @@
 		pieces.forEach((piece) => L.polyline(latLngs(piece), { weight: 20, opacity: 0 })
 			.bindTooltip(() => el("div", {},
 				el("div", { className: "map-tooltip-title", text: segmentName(piece.from, piece.to) }),
+				...(piece.via ? [el("div", { className: "muted", text: viaText(piece) })] : []),
 				el("div", { text: `${hourRange(hour)}: ${estimateText(piece.estimate, formatDelay)}` }),
 				el("div", { className: "swatched" },
 					el("span", { className: `heat-swatch ${heatClass(piece.estimate)}` }),
@@ -1330,7 +1336,10 @@
 				const swatch = el("span", { className: `heat-swatch ${heatClass(piece.estimate)}` });
 				return [
 					{ text: String(index + 1), className: "number" },
-					segmentName(piece.from, piece.to),
+					piece.via
+						? el("span", {}, el("span", { text: segmentName(piece.from, piece.to) }),
+							el("span", { className: "muted via", text: viaText(piece) }))
+						: segmentName(piece.from, piece.to),
 					el("span", { className: ok ? "swatched" : "swatched muted" }, swatch,
 						el("span", { text: ok ? formatDelay(piece.estimate.delaySeconds) : t(`status.${piece.estimate.status}`) })),
 					{ text: String(piece.estimate.observations), className: "number" },

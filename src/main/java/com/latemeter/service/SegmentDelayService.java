@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,7 +31,8 @@ import com.latemeter.service.estimation.DelayEstimator;
 /**
  * The heat map of a line: how much delay it adds between each two neighbouring stops of its
  * route, by scheduled hour. The added delay is the delay at a stop minus the delay at the
- * previous stop of the same trip on the same day.
+ * previous stop of the same trip on the same day. A stop with no arrival at all in the period,
+ * between two that have some, is crossed by one segment between those two.
  */
 public class SegmentDelayService {
 
@@ -65,8 +67,8 @@ public class SegmentDelayService {
 		if (routes.isEmpty()) {
 			return new LineSegments(line, List.of());
 		}
-		Map<SegmentKey, Map<Integer, List<Added>>> added = addedDelays(line, dayType, period);
-		return new LineSegments(line, routes.stream().map(route -> direction(route, added)).toList());
+		Measured measured = measure(line, dayType, period);
+		return new LineSegments(line, routes.stream().map(route -> direction(route, measured)).toList());
 	}
 
 	/**
@@ -96,8 +98,25 @@ public class SegmentDelayService {
 		}
 	}
 
-	/** A stop is known by its id, not by the trip: a new timetable gives the trips new ids. */
-	private record SegmentKey(int fromStopId, int toStopId) {
+	/**
+	 * A stop is known by its id, not by the trip: a new timetable gives the trips new ids.
+	 *
+	 * @param viaStopId the stop in between, or null for neighbouring stops
+	 */
+	private record SegmentKey(int fromStopId, Integer viaStopId, int toStopId) {
+	}
+
+	/**
+	 * @param added             by segment and by scheduled hour of arrival at its end
+	 * @param stopsWithArrivals the stops with at least one arrival of the line in the period
+	 */
+	private record Measured(Map<SegmentKey, Map<Integer, List<Added>>> added, Set<Integer> stopsWithArrivals) {
+
+		static final Measured NOTHING = new Measured(Map.of(), Set.of());
+
+		boolean hasArrivals(Stop stop) {
+			return stopsWithArrivals.contains(stop.id());
+		}
 	}
 
 	private record TripStop(int tripId, int stopSequence) {
@@ -142,16 +161,15 @@ public class SegmentDelayService {
 	}
 
 	/**
-	 * Only neighbouring stops of a trip count. If the previous stop was not seen, the time since
-	 * the last seen stop is left out: it cannot be given to one segment.
-	 *
-	 * @return the added delays by segment and by scheduled hour of arrival at its end
+	 * Neighbouring stops of a trip count, and the two stops around one that was not seen on that
+	 * run. Which of the two a segment uses is decided along the route: across a stop only when it
+	 * has no arrival at all, otherwise the time since the last seen stop cannot be given to one
+	 * segment and is left out.
 	 */
-	private Map<SegmentKey, Map<Integer, List<Added>>> addedDelays(LineKey line, DayType dayType,
-			DateRange period) {
+	private Measured measure(LineKey line, DayType dayType, DateRange period) {
 		List<ArrivalObservation> found = observations.findByLine(line, period.from(), period.to());
 		if (found.isEmpty()) {
-			return Map.of();
+			return Measured.NOTHING;
 		}
 		// The day type of the trip, not of the date, as in the other use cases.
 		Set<Integer> tripsOfDayType = trips
@@ -160,7 +178,7 @@ public class SegmentDelayService {
 				.map(Trip::id)
 				.collect(Collectors.toSet());
 		if (tripsOfDayType.isEmpty()) {
-			return Map.of();
+			return Measured.NOTHING;
 		}
 		Map<TripStop, StopTime> stopTimeAt = new HashMap<>();
 		Map<TripStop, StopTime> previousOf = new HashMap<>();
@@ -179,37 +197,62 @@ public class SegmentDelayService {
 				.collect(Collectors.toMap(o -> new Seen(o.tripId(), o.stopSequence(), o.serviceDate()),
 						Function.identity()));
 
-		Map<SegmentKey, Map<Integer, List<Added>>> result = new HashMap<>();
+		Map<SegmentKey, Map<Integer, List<Added>>> added = new HashMap<>();
+		Set<Integer> stopsWithArrivals = new HashSet<>();
 		for (ArrivalObservation arrival : seen.values()) {
 			TripStop at = new TripStop(arrival.tripId(), arrival.stopSequence());
+			int stopId = stopTimeAt.get(at).stopId();
+			stopsWithArrivals.add(stopId);
 			StopTime before = previousOf.get(at);
 			if (before == null) {
 				continue;
 			}
 			ArrivalObservation atBefore = seen.get(new Seen(arrival.tripId(), before.stopSequence(), arrival.serviceDate()));
-			if (atBefore == null) {
+			if (atBefore != null) {
+				add(added, new SegmentKey(before.stopId(), null, stopId), arrival, atBefore);
 				continue;
 			}
-			SegmentKey segment = new SegmentKey(before.stopId(), stopTimeAt.get(at).stopId());
-			result.computeIfAbsent(segment, key -> new HashMap<>())
-					.computeIfAbsent(arrival.scheduledArrival().clockHour(), hour -> new ArrayList<>())
-					.add(new Added(arrival.delay().minus(atBefore.delay()), arrival));
+			StopTime twoBefore = previousOf.get(new TripStop(before.tripId(), before.stopSequence()));
+			ArrivalObservation atTwoBefore = twoBefore == null ? null
+					: seen.get(new Seen(arrival.tripId(), twoBefore.stopSequence(), arrival.serviceDate()));
+			if (atTwoBefore != null) {
+				add(added, new SegmentKey(twoBefore.stopId(), before.stopId(), stopId), arrival, atTwoBefore);
+			}
 		}
-		return result;
+		return new Measured(added, stopsWithArrivals);
 	}
 
-	private RouteDirection direction(LineRoute route, Map<SegmentKey, Map<Integer, List<Added>>> added) {
+	private static void add(Map<SegmentKey, Map<Integer, List<Added>>> added, SegmentKey segment,
+			ArrivalObservation arrival, ArrivalObservation atStart) {
+		added.computeIfAbsent(segment, key -> new HashMap<>())
+				.computeIfAbsent(arrival.scheduledArrival().clockHour(), hour -> new ArrayList<>())
+				.add(new Added(arrival.delay().minus(atStart.delay()), arrival));
+	}
+
+	/**
+	 * Across a stop only when it has no arrival and both its neighbours have some: then it is
+	 * never measured there, and its neighbours give an honest value. Never across two stops, and
+	 * the first and the last stop, never measured, keep their own grey segments.
+	 */
+	private RouteDirection direction(LineRoute route, Measured measured) {
 		List<Stop> along = route.stops();
-		List<SegmentDelay> segments = IntStream.range(1, along.size())
-				.mapToObj(i -> {
-					Map<Integer, List<Added>> byHour = added
-							.getOrDefault(new SegmentKey(along.get(i - 1).id(), along.get(i).id()), Map.of());
-					List<HourlyDelay> hours = IntStream.range(0, HOURS)
-							.mapToObj(hour -> hourly(hour, byHour.getOrDefault(hour, List.of())))
-							.toList();
-					return new SegmentDelay(along.get(i - 1), along.get(i), hours);
-				})
-				.toList();
+		List<SegmentDelay> segments = new ArrayList<>();
+		int at = 0;
+		while (at < along.size() - 1) {
+			boolean across = at + 2 < along.size() && !measured.hasArrivals(along.get(at + 1))
+					&& measured.hasArrivals(along.get(at)) && measured.hasArrivals(along.get(at + 2));
+			Stop from = along.get(at);
+			Stop via = across ? along.get(at + 1) : null;
+			Stop to = along.get(across ? at + 2 : at + 1);
+			Map<Integer, List<Added>> byHour = measured.added()
+					.getOrDefault(new SegmentKey(from.id(), via == null ? null : via.id(), to.id()), Map.of());
+			List<HourlyDelay> hours = IntStream.range(0, HOURS)
+					.mapToObj(hour -> hourly(hour, byHour.getOrDefault(hour, List.of())))
+					.toList();
+			SegmentDelay segment = new SegmentDelay(from, via, to, hours);
+			segments.add(segment);
+			at += segment.length();
+		}
 		return new RouteDirection(route.trips(), along, segments);
 	}
 

@@ -27,7 +27,8 @@ public record LineSegmentsDto(LineDto line, DayType dayType, LocalDate from, Loc
 	/**
 	 * @param trips    how many active trips run exactly this route
 	 * @param stops    in order along the route
-	 * @param segments one per pair of neighbouring stops, in the same order
+	 * @param segments in the same order, from the first stop to the last one: one per pair of
+	 *                 neighbouring stops, or one across a stop that is never measured
 	 */
 	public record Direction(int trips, List<MapStop> stops, List<Segment> segments) {
 
@@ -46,14 +47,16 @@ public record LineSegmentsDto(LineDto line, DayType dayType, LocalDate from, Loc
 	}
 
 	/**
-	 * @param hours the median added delay by scheduled hour of arrival at the second stop, 0–23;
-	 *              negative when the line gains time
+	 * @param viaStopId the stop in between, with no arrival in the period; null for neighbouring
+	 *                  stops
+	 * @param hours     the median added delay by scheduled hour of arrival at the second stop,
+	 *                  0–23; negative when the line gains time
 	 */
-	public record Segment(int fromStopId, int toStopId, List<HourlyDelayDto> hours) {
+	public record Segment(int fromStopId, Integer viaStopId, int toStopId, List<HourlyDelayDto> hours) {
 
 		static Segment of(SegmentDelay segment) {
-			return new Segment(segment.from().id(), segment.to().id(),
-					segment.hours().stream().map(HourlyDelayDto::of).toList());
+			return new Segment(segment.from().id(), segment.via() == null ? null : segment.via().id(),
+					segment.to().id(), segment.hours().stream().map(HourlyDelayDto::of).toList());
 		}
 	}
 }

@@ -15,7 +15,8 @@ official timetable (GTFS). From the collected arrivals it gives:
   (`#stop/204?line=TROLLEYBUS-6`), so a link can be shared;
 - **a ranking of the lines** from the most to the least punctual;
 - **a heat map of a line**: on a map of its route, how much delay it adds between each two
-  neighbouring stops, by hour, so that it shows where along the route time is lost.
+  neighbouring stops, by hour, so that it shows where along the route time is lost. A stop
+  that is never measured is crossed by one segment between its two neighbours.
 
 A web page in Bulgarian and English shows them as charts, a map and tables; a REST API gives
 them as JSON. A demo mode replays recorded days, so everything works without internet (the map
@@ -103,7 +104,7 @@ The reasons behind these and other decisions are in [docs/DECISIONS.md](docs/DEC
 | `GET /api/stops/{id}/timetable` | realistic timetable; `dayType=WEEKDAY\|WEEKEND`, `mode=median\|percentile`; `observations` of a row are days; `status` `OK` (3+ days), `FEW_DATA` (1–2, with a value) or `NOT_ENOUGH_DATA` (none) |
 | `GET /api/stops/{id}/lines/{type}/{number}/history?time=08:30:00` | one trip at the stop day by day, with its estimate; same `dayType` and `mode` |
 | `GET /api/ranking` | lines from the most to the least punctual |
-| `GET /api/lines/{type}/{number}/segments` | heat map: one or two directions, each with its stops (with coordinates) and, for every pair of neighbouring stops, the median added delay for each hour 0–23; `dayType` as above |
+| `GET /api/lines/{type}/{number}/segments` | heat map: one or two directions, each with its stops (with coordinates) and, for every pair of neighbouring stops, the median added delay for each hour 0–23; a segment across a stop with no arrival in the period, between two that have some, names it in `viaStopId` (otherwise `null`); `dayType` as above |
 | `GET /api/lines/{type}/{number}/directions` | the same directions with their stops in route order, without delays, for choosing a stop; only `dayType` |
 
 Every other request also takes `from` and `to` (e.g. `2026-12-21`); without them the last 28 days
@@ -133,6 +134,9 @@ checks that they behave like the JDBC ones. Integration tests use a separate sch
 - **No delays for the first and the last stop of a trip**: the published data does not show
   when a vehicle reaches them.
 - **The moment of arrival is known to about 15 seconds**, the interval between two downloads.
+- **No delays at a stop where vehicles stop sending their position for more than a minute**,
+  such as НДК (1139) on trolleybuses 5 and 7: arrivals there are not guessed. Its realistic
+  timetable stays "no data"; the heat map crosses it with one segment between its neighbours.
 
 ## Data and licenses
 

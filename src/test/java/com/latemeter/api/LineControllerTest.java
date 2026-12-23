@@ -10,6 +10,7 @@ import static com.latemeter.service.AnalysisFixture.TROLLEYBUS_5;
 import static com.latemeter.service.AnalysisFixture.TUE;
 import static com.latemeter.service.AnalysisFixture.WED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -137,10 +138,34 @@ class LineControllerTest {
 				new LineSegmentsDto.MapStop(b.id(), null, "B", 42.7, 23.3)), direction.stops());
 		LineSegmentsDto.Segment segment = direction.segments().getFirst();
 		assertEquals(List.of(a.id(), b.id()), List.of(segment.fromStopId(), segment.toStopId()));
+		assertNull(segment.viaStopId());
 		assertEquals(24, segment.hours().size());
 		// 60, 60, 90 -> median 60 s.
 		assertEquals(new HourlyDelayDto(8, EstimateStatus.OK, 3, 3, 3, 60L), segment.hours().get(8));
 		assertEquals(new HourlyDelayDto(9, EstimateStatus.NOT_ENOUGH_DATA, 0, 0, 0, null), segment.hours().get(9));
+	}
+
+	@Test
+	void segmentAcrossAStopThatIsNeverMeasuredNamesThatStop() {
+		Stop a = f.stop("A");
+		Stop b = f.stop("B");
+		Stop c = f.stop("C");
+		Stop d = f.stop("D");
+		Trip trip = f.trip(TRAM_5, DayType.WEEKDAY, List.of(a, b, c, d), "08:00:00", "08:05:00", "08:07:00", "08:10:00");
+		for (LocalDate day : List.of(MON, TUE, WED)) {
+			f.arrived(trip, 2, day, "08:05:00");
+			f.arrived(trip, 4, day, "08:11:00"); // +1:00 from B to D
+		}
+
+		LineSegmentsDto.Direction direction = controllerOn(SUN).segments("TRAM", "5", "WEEKDAY", "2026-12-14", "2026-12-20")
+				.directions().getFirst();
+
+		assertEquals(4, direction.stops().size());
+		assertEquals(2, direction.segments().size());
+		assertNull(direction.segments().get(0).viaStopId());
+		LineSegmentsDto.Segment across = direction.segments().get(1);
+		assertEquals(List.of(b.id(), c.id(), d.id()), List.of(across.fromStopId(), across.viaStopId(), across.toStopId()));
+		assertEquals(new HourlyDelayDto(8, EstimateStatus.OK, 3, 3, 3, 60L), across.hours().get(8));
 	}
 
 	@Test

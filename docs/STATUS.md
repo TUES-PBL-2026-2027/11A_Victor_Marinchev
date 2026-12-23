@@ -1,6 +1,7 @@
 # LateMeter – status
-Last updated: 2026-12-21, after step 11, the realistic timetable by trip only, trips and
-days next to the observations, and an easier choice of the stop
+Last updated: 2026-12-23, after step 11, the realistic timetable by trip only, trips and
+days next to the observations, an easier choice of the stop, and the delay map across a stop
+that is never measured
 
 The program keeps the official timetable of nine lines up to date in its database.
 It also records when the vehicles of these lines reach their stops, and it can compute
@@ -99,7 +100,12 @@ each stretch is blue (the line catches up more than 30 seconds), green (no time 
 seconds), yellow (up to 45 seconds), orange (up to a minute and a half) or red (more), and dashed
 grey where there is too little data; a slider chooses the hour, pointing at a stretch
 shows the number and how many arrivals it is based on, and a table under the map lists the same
-numbers. The streets come from OpenStreetMap, shown in grey by default so that their red and
+numbers. The first and the last stretch are always grey, because arrivals at the first and the
+last stop are not measured; the page says so under the legend. A stop where the vehicles stop
+sending their position for more than a minute is never measured either: at НДК (1139) on
+trolleybuses 5 and 7 they are silent for about 100 seconds. Such a stop is crossed by one
+stretch between its two neighbours, marked "via <stop> – not measured there", instead of two
+grey ones; its realistic timetable stays "no data". The streets come from OpenStreetMap, shown in grey by default so that their red and
 orange roads are not mistaken for delays; a switch shows them in colour, and the page remembers
 the choice. Without internet the route is still drawn. Try it
 on the "Delay map" tab: with one weekday of data, bus 604 at 15:00 already has 22 of its 24
@@ -127,7 +133,8 @@ The recording of several days (up to about 25 MB) still has to be chosen and put
 
 ### README
 The README explains what the program does, how to run it and the demo, the layers and the two
-design patterns, the web API, the three limitations, and credits ЦГМ (CC BY 4.0), Chart.js (MIT),
+design patterns, the web API, the four limitations (the fourth: a stop without positions for
+more than a minute, such as НДК), and credits ЦГМ (CC BY 4.0), Chart.js (MIT),
 Leaflet (BSD-2-Clause) and OpenStreetMap.
 
 ### Recording the arrivals
@@ -173,7 +180,7 @@ marked inactive instead of deleted, so the history is kept. Try it against the
 real database with `docker compose up -d`, then `./mvnw verify -Pit`.
 
 ### Automated tests
-`./mvnw test` runs 276 tests in a few seconds, without a database or internet
+`./mvnw test` runs 283 tests in a few seconds, without a database or internet
 access once the libraries are downloaded. They also check that the Bulgarian and the
 English texts of the page have the same entries, that every code the API can return
 has a translation, that every file the page loads is part of the program, each library

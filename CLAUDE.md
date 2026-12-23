@@ -95,7 +95,8 @@ in pom.xml (or the library's source code), not memory or old examples.
   time, strict), same dayType/mode/period; days by date + the trip's estimate, as in its row.
   Page: the row opens a bar chart by day (early below zero) + dashed line of the chosen mode.
 - Heat map (step 11): `/api/lines/{type}/{number}/segments`, 2 directions × 24 h. Added delay = delay at N
-  − at the previous stop, same trip and day, neighbours only; median, min 3. Directions: most frequent variant,
+  − at the previous stop, same trip and day, neighbours only (or across one stop with no arrival in the period
+  whose two neighbours have some: `viaStopId`); median, min 3. Directions: most frequent variant,
   then the most frequent ending elsewhere. Local Leaflet + OSM tiles; colours and grey tiles: DECISIONS.md.
 - Stop choice: search (stops of active trips, code or part of the name, case ignored, at most 20), line →
   direction → stop (`/directions`, the map's routes) or a map stop click (→ filter on that line; "All" + each

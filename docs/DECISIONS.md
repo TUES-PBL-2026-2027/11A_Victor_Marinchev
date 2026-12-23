@@ -652,3 +652,39 @@ Check on port 8081 in a temporary schema (dropped afterwards), demo mode with th
 | Map: trolleybus 5, weekend, 6th stop | stop 2327, `?line=TROLLEYBUS-5&dayType=WEEKEND`, same direction in the picker |
 | Link with a line not at the stop; unknown stop | "All" and the address without the line; "No such stop." |
 | BG and EN, 375 px | no page scroll, no script errors |
+
+## 2026-12-23 – Heat map: one segment across a stop that is never measured
+- **The problem:** НДК (1139) on trolleybuses 5 and 7 had no arrival at all, so both its segments
+  were grey on every hour, while their neighbours had colour. The feed does not skip the stop:
+  in the recording of 21 December all 81 trips report 1139, but then send no new position for
+  100 s (median; up to 155 s), mostly staying in the feed with an old timestamp. At the other
+  stops of the two lines the silence is 15–20 s. The 60 s limit of step 5 rejects every such
+  change. In the database it was the only stop of the tracked lines with 0% measured arrivals.
+- **Changes "neighbours only":** when a stop has no arrival of the line (the day type) in the
+  whole period and both its neighbours along the route have some, the map shows one segment
+  between the two neighbours. The added delay is the delay at the second minus the delay at the
+  first, same trip and same day; both ends are real arrivals. The API names the stop in between
+  as `viaStopId` (`null` for neighbours); the page draws the segment through it and says "via
+  <stop> – not measured there" in the tooltip and the table. A general rule, no stop in the code.
+- **Limits of the rule:** never across two stops in a row, and never across the first or the
+  last stop (never measured, so the first and the last segment stay grey). A stop measured on
+  some days is not crossed: on a day it was missed the time cannot be given to one segment, as
+  before.
+- **Rejected:** a longer limit than 60 s, or the first new position as the moment of arrival —
+  the arrival can be anywhere in a window of up to 155 s, so the "about 15 seconds" in the README
+  would no longer be true and the delay would be biased late; placing the arrival by the
+  timetable or by distance, which invents it. The realistic timetable of such a stop stays "no
+  data" (README, limitations).
+- **The page explains the grey segments** under the legend: the first and the last segment are
+  always grey, and a stop without positions for over a minute is crossed (example: НДК).
+
+Check on port 8081 in a temporary schema (dropped afterwards), demo mode with the recording of
+21 December only, next to the running collector, in headless Edge:
+
+| Question | Result |
+|---|---|
+| Segments across a stop, all 9 lines, both day types | only 0363 → (1139) → 1806 on trolleybus 5 (44 observations) and 0363 → (1139) → 0399 on trolleybus 7 (36) |
+| Trolleybus 5, weekday, by hour | OK at 12:00 and 14:00–20:00, from −0:45 to +0:25; 13:00 and 21:00 have 1 observation |
+| First and last segment of every direction | still grey, 0 observations |
+| Page, 15:00 | row 9 "БУЛ. ПРАГА → УЛ. 6-ТИ СЕПТЕМВРИ / via … – not measured there", −0:25, 5 observations, 1 day; the tooltip says the same; 20 of 22 segments coloured |
+| BG and EN, 375 px | legend and text under it in both languages; no page scroll, no script errors |

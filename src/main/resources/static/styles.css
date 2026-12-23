@@ -632,6 +632,12 @@ th {
 	font-weight: 600;
 }
 
+/* "via <stop> – not measured there" under the segment's name in the table. */
+.via {
+	display: block;
+	font-size: 0.85rem;
+}
+
 .page-footer {
 	border-top: 1px solid var(--border);
 	background: var(--surface);

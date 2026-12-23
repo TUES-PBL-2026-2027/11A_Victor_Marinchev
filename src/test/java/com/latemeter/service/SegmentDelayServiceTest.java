@@ -73,18 +73,76 @@ class SegmentDelayServiceTest {
 	}
 
 	@Test
-	void stopThatWasNotSeenLeavesOutBothItsSegments() {
+	void stopThatWasNotSeenOnARunLeavesOutBothItsSegments() {
 		Trip trip = f.trip(TRAM_5, DayType.WEEKDAY, List.of(a, b, c), "08:00:00", "08:05:00", "08:10:00");
 		for (LocalDate day : List.of(MON, TUE, WED)) {
 			f.arrived(trip, 1, day, "08:01:00");
 			f.arrived(trip, 3, day, "08:12:00");
 		}
+		f.arrived(trip, 2, MON, "08:06:00");
 
 		RouteDirection route = weekday().directions().getFirst();
 
-		// The time from A to C cannot be given to one of its two segments.
+		// B is measured on Monday, so it is not crossed: on Tuesday and Wednesday the time from A
+		// to C cannot be given to one of its two segments.
+		assertEquals(List.of(1, 1), route.segments().stream().map(SegmentDelay::length).toList());
+		assertEquals(notEnough(1), hour(route, 0, 8));
+		assertEquals(notEnough(1), hour(route, 1, 8));
+	}
+
+	@Test
+	void stopWithoutAnyArrivalIsCrossedByOneSegmentBetweenItsNeighbours() {
+		Stop e = f.stop("E");
+		Trip trip = f.trip(TRAM_5, DayType.WEEKDAY, List.of(a, b, c, d, e),
+				"08:00:00", "08:05:00", "08:07:00", "08:09:00", "08:15:00");
+		// Only B and D: A and E are the first and the last stop, C is never measured.
+		// Delays at B: 1, 0, 1; at D: 3, 2, 5 minutes.
+		for (LocalDate day : List.of(MON, TUE, WED)) {
+			f.arrived(trip, 2, day, TUE.equals(day) ?"08:05:00" : "08:06:00");
+		}
+		f.arrived(trip, 4, MON, "08:12:00");
+		f.arrived(trip, 4, TUE, "08:11:00");
+		f.arrived(trip, 4, WED, "08:14:00");
+
+		RouteDirection route = weekday().directions().getFirst();
+
+		assertEquals(List.of(a, b, c, d, e), route.stops());
+		assertEquals(3, route.segments().size());
+		SegmentDelay across = route.segments().get(1);
+		assertEquals(List.of(b, c, d), List.of(across.from(), across.via(), across.to()));
+		// B→D: 2, 2, 4 -> median 2:00, in the hour of the arrival at D.
+		assertEquals(ok(3, min(2)), hour(route, 1, 8));
+		assertEquals(new Coverage(3, 3), across.hours().get(8).coverage());
+		// The first and the last stop are never crossed: their segments stay grey.
+		assertEquals(List.of(a, b), List.of(route.segments().get(0).from(), route.segments().get(0).to()));
+		assertEquals(List.of(d, e), List.of(route.segments().get(2).from(), route.segments().get(2).to()));
 		assertEquals(notEnough(0), hour(route, 0, 8));
-		assertEquals(notEnough(0), hour(route, 1, 8));
+		assertEquals(notEnough(0), hour(route, 2, 8));
+	}
+
+	@Test
+	void twoStopsWithoutArrivalsInARowAreNotCrossed() {
+		Stop e = f.stop("E");
+		Stop g = f.stop("G");
+		Trip trip = f.trip(TRAM_5, DayType.WEEKDAY, List.of(a, b, c, d, e, g),
+				"08:00:00", "08:05:00", "08:07:00", "08:09:00", "08:11:00", "08:15:00");
+		for (LocalDate day : List.of(MON, TUE, WED)) {
+			f.arrived(trip, 2, day, "08:06:00");
+			f.arrived(trip, 5, day, "08:13:00");
+		}
+
+		RouteDirection route = weekday().directions().getFirst();
+
+		// C and D are neighbours without arrivals: B→E would hide two stops, so all stay neighbours.
+		assertEquals(5, route.segments().size());
+		assertTrue(route.segments().stream().allMatch(segment -> segment.via() == null));
+	}
+
+	@Test
+	void noArrivalsAtAllCrossNothing() {
+		f.trip(TRAM_5, DayType.WEEKDAY, List.of(a, b, c, d), "08:00:00", "08:05:00", "08:07:00", "08:10:00");
+
+		assertEquals(3, weekday().directions().getFirst().segments().size());
 	}
 
 	@Test
