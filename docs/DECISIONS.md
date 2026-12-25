@@ -813,5 +813,6 @@ Check on port 8081 in a temporary schema (dropped afterwards), demo mode with th
 - **Checked in headless Edge at 375 px, BG and EN:** the table is exactly as wide as its box (325 px)
   at stop 1806 on a weekend and a weekday, in the cautious mode and with a trip opened, at НДК (1139)
   and at the terminal Люлин-3 – УХО (0610), where the rows give the reason for no data; at 481 px and
-  1280 px the columns are as before; no page scroll, no script errors. Between 481 and about 660 px
-  the full table still scrolls inside its box, as before.
+  1280 px the columns are as before; no page scroll, no script errors. Between 481 and 769 px (BG;
+  EN up to about 690 px) the full table still scrolls inside its box, as before: it needs 688 px
+  (BG) or 612 px (EN) of box at stop 1806.
