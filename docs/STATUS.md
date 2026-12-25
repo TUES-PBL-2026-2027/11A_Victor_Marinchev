@@ -1,6 +1,7 @@
 # LateMeter – status
 Last updated: 2026-12-25, after the review before the deployment step: the default day type
-comes from the timetable that runs today, and a clean-up (an unknown address of the API gets a code)
+comes from the timetable that runs today, a clean-up (an unknown address of the API gets a code),
+and the realistic timetable fits a narrow phone
 
 The program keeps the official timetable of nine lines up to date in its database.
 It also records when the vehicles of these lines reach their stops, and it can compute
@@ -39,8 +40,9 @@ stops by how much delay the line adds there (see below).
 One period at the top applies to all four tabs; empty means the last 28 days. A БГ/EN switch
 changes the language and is remembered; stop names stay as ЦГМ publishes them. The page works
 without internet (the charts and map libraries are part of the program; only the streets under
-the map need internet), reads well on a phone, follows
-the light or dark theme of the system, and credits the data source at the bottom. Try it with
+the map need internet), reads well on a phone (on a narrow one the realistic timetable shows the
+direction under the line and the delay under the expected time, so that it fits without
+scrolling), follows the light or dark theme of the system, and credits the data source at the bottom. Try it with
 `./mvnw spring-boot:run`, then open `http://localhost:8080`.
 
 ### Web API
@@ -56,8 +58,8 @@ and 25 December the weekend one, as the vehicles run it). Delays
 come as whole seconds and times as "HH:MM:SS", and every value says whether there was
 enough data and how many arrivals it is based on; the line statistics, the ranking and the
 heat map also say from how many trips and days. A wrong request gets a short code such
-as UNKNOWN_STOP, or UNKNOWN_PATH for an address the API does not have, which the page translates. Try it with
-`./mvnw spring-boot:run`, then open `http://localhost:8080/api/ranking` in a browser.
+as UNKNOWN_STOP, or UNKNOWN_PATH for an address the API does not have, which the page
+translates. Try it with `./mvnw spring-boot:run`, then open `http://localhost:8080/api/ranking` in a browser.
 For 19 December, the API gives the same numbers as the check after step 6.
 
 ### Statistics for a line by hour

@@ -438,6 +438,13 @@ th {
 	color: var(--text-secondary);
 }
 
+/* On a narrow phone only, instead of their own columns: the headsign under the line and the
+   delay under the expected time. */
+.headsign-below,
+.delay-below {
+	display: none;
+}
+
 /* "Few data" next to the number of days: the grey alone would not say why. */
 .tag {
 	display: inline-block;
@@ -721,5 +728,65 @@ th {
 		flex: 1 1 0;
 		min-width: 0;
 		justify-content: center;
+	}
+}
+
+/* ---- Narrow phones: the expected time, the delay and the days without scrolling ---- */
+
+@media (max-width: 480px) {
+	.timetable .headsign-column,
+	.timetable .delay-column {
+		display: none;
+	}
+
+	.timetable .headsign-below,
+	.timetable .delay-below {
+		display: block;
+		margin-top: 2px;
+		font-size: 0.8rem;
+		font-weight: normal;
+	}
+
+	.timetable .headsign-below {
+		color: var(--text-secondary);
+	}
+
+	.timetable th,
+	.timetable td {
+		padding: 6px 3px;
+	}
+
+	.timetable th:first-child,
+	.timetable td:first-child {
+		padding-left: 0;
+	}
+
+	.timetable th:last-child,
+	.timetable td:last-child {
+		padding-right: 0;
+	}
+
+	/* "По разписание" in two lines rather than one wide column. */
+	.timetable th {
+		white-space: normal;
+	}
+
+	/* "Few data" under the number of days, and in two lines if needed. */
+	.timetable .tag {
+		display: block;
+		margin-top: 2px;
+		white-space: normal;
+		border-radius: 8px;
+		text-align: center;
+	}
+
+	.timetable .reason {
+		min-width: 5.5rem;
+	}
+
+	/* 24 px is still a target of WCAG 2.2; the whole row opens the trip too. */
+	.timetable .row-toggle {
+		min-width: 24px;
+		padding: 2px;
 	}
 }

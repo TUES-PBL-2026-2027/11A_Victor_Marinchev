@@ -799,3 +799,19 @@ Check on port 8081 in a temporary schema (dropped afterwards), demo mode with th
   stop search), `RecordingService.hasTimetable()` and `SnapshotRecorder.currentFile()`.
 - **An unclosed recording file is reported once.** The demo reads the last file three times (first
   and last download, replay), and the same warning came three times.
+
+## 2026-12-25 – The realistic timetable on a narrow phone
+- **Under 480 px the headsign is shown under the line and the delay under the expected time;
+  their own columns are hidden.** Both are written twice in the page and CSS shows one of them, so
+  the table stays one table and nothing changes above 480 px. Reason: at 375 px the expected time,
+  the delay and the days were outside the screen, behind a horizontal scroll of the table. Hiding
+  only the headsign was not enough: the table was still 516 px wide (BG) for 325 px of space.
+- **Also under 480 px:** the column headings wrap ("По / разписание"), "few data" goes under the
+  number of days, the cells have smaller side paddings, and the row button is 24 px wide (the
+  minimum target of WCAG 2.2; the whole row opens the trip too). Rejected: a different layout for
+  phones (cards instead of rows), which would duplicate the rendering code.
+- **Checked in headless Edge at 375 px, BG and EN:** the table is exactly as wide as its box (325 px)
+  at stop 1806 on a weekend and a weekday, in the cautious mode and with a trip opened, at НДК (1139)
+  and at the terminal Люлин-3 – УХО (0610), where the rows give the reason for no data; at 481 px and
+  1280 px the columns are as before; no page scroll, no script errors. Between 481 and about 660 px
+  the full table still scrolls inside its box, as before.

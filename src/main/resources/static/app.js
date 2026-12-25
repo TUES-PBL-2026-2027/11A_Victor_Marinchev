@@ -844,13 +844,16 @@
 			const noData = arrival.noData
 				? { text: t(`noData.${arrival.noData}`), className: "muted reason" }
 				: { text: t("stop.noData"), className: "muted number nowrap" };
-			return [noData, { text: "—", className: "muted number" }, days];
+			return [noData, { text: "—", className: "muted number delay-column" }, days];
 		}
 		const few = arrival.status === "FEW_DATA";
 		const tone = few ? " muted" : "";
+		const delay = formatDelay(arrival.delaySeconds);
 		return [
-			{ text: minuteText(arrival.expected), className: `number${few ? "" : " strong"}${tone}` },
-			{ text: formatDelay(arrival.delaySeconds), className: `number nowrap${tone}` },
+			// The delay twice, as the headsign: under the expected time on a phone, where its column is hidden.
+			{ text: minuteText(arrival.expected), className: `number${few ? "" : " strong"}${tone}`,
+				children: [el("span", { className: "delay-below", text: delay })] },
+			{ text: delay, className: `number nowrap delay-column${tone}` },
 			few ? { text: `${days.text} `, className: "number nowrap muted",
 				children: [el("span", { className: "tag", text: t("status.FEW_DATA") })] }
 				: days,
@@ -876,10 +879,10 @@
 			t("stop.summary", { trips: arrivals.length, estimated, few }),
 		].join(" · ");
 
-		const headers = [t("column.line"), t("column.headsign"),
+		const headers = [t("column.line"), { text: t("column.headsign"), className: "headsign-column" },
 			{ text: t("column.scheduled"), className: "number" },
 			{ text: t("column.expected"), className: "number" },
-			{ text: t("column.delay"), className: "number" },
+			{ text: t("column.delay"), className: "number delay-column" },
 			{ text: t("column.days"), className: "number" },
 			{ text: "", className: "number" }];
 		const body = el("tbody");
@@ -896,8 +899,11 @@
 			});
 			toggle.addEventListener("click", () => toggleTrip(arrival));
 			const row = el("tr", { className: open ? "selected" : "" }, ...[
-				{ text: lineName(arrival.line), className: "nowrap" },
-				arrival.headsign ?? "",
+				// The headsign twice: its own column, or under the line on a phone, where the column is hidden
+				// so that the expected time, the delay and the days fit without scrolling.
+				{ children: [el("span", { className: "nowrap", text: lineName(arrival.line) }),
+					el("span", { className: "headsign-below", text: arrival.headsign ?? "" })] },
+				{ text: arrival.headsign ?? "", className: "headsign-column" },
 				{ text: minuteText(arrival.scheduled), className: "number" },
 				...estimateCells(arrival),
 				toggle,

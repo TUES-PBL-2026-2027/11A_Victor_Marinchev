@@ -110,6 +110,7 @@ in pom.xml (or the library's source code), not memory or old examples.
   `static/vendor` with its license. One period for all tabs; blank fields are left out and the
   answer fills them in. API data only via textContent. Delay "+1:54 мин"; ranking unsigned.
   i18n.js: one `"key": "value"` per line, checked by PageTranslationsTest (also "90%" vs config).
+  Under 480 px the timetable shows the headsign under the line and the delay under the expected time.
 
 ## Tests
 - `./mvnw test` – unit tests, no database (also in CI).
