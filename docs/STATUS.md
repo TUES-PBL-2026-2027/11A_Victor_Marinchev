@@ -1,7 +1,6 @@
 # LateMeter – status
-Last updated: 2026-12-25, after the review before the deployment step: the default day type
-comes from the timetable that runs today, a clean-up (an unknown address of the API gets a code),
-and the realistic timetable fits a narrow phone
+Last updated: 2026-12-25, step 12 (containers, Kubernetes, CI/CD) begun: the settings for running
+several copies of the program
 
 The program keeps the official timetable of nine lines up to date in its database.
 It also records when the vehicles of these lines reach their stops, and it can compute
@@ -115,6 +114,17 @@ the choice. Without internet the route is still drawn. Try it
 on the "Delay map" tab: with one weekday of data, bus 604 at 15:00 already has 22 of its 24
 stretches coloured.
 
+### Several copies of the program
+The address of the database comes from `POSTGRES_HOST` (`localhost` when it is not set), so the same
+program can run next to its database in a container. Started with
+`--latemeter.collection.enabled=false`, a copy only shows the page and the API and collects nothing;
+it says so once in the log. Several such copies can then serve the page while exactly one collects.
+Two addresses tell whether a copy is alive (`/actuator/health/liveness`) and ready for visitors
+(`/actuator/health/readiness`); it is ready only after the timetable import at startup. Nothing
+else about the inside of the program is shown. Try it with
+`java -jar target/latemeter-0.0.1-SNAPSHOT.jar --server.port=8091 --latemeter.collection.enabled=false`:
+`http://localhost:8091/actuator/health/readiness` answers 503 for about 20 seconds, then `UP`.
+
 ### Recording data for the demo
 Started with `--latemeter.record.enabled=true`, the program records the arrivals as usual and
 also saves the positions of the vehicles of the nine lines, from the same download, together
@@ -186,7 +196,7 @@ marked inactive instead of deleted, so the history is kept. Try it against the
 real database with `docker compose up -d`, then `./mvnw verify -Pit`.
 
 ### Automated tests
-`./mvnw test` runs 308 tests in a few seconds, without a database or internet
+`./mvnw test` runs 318 tests in a few seconds, without a database or internet
 access once the libraries are downloaded. They also check that the Bulgarian and the
 English texts of the page have the same entries, that every code the API can return
 has a translation, that every file the page loads is part of the program, each library
@@ -202,4 +212,6 @@ integration tests run only locally, to keep CI fast and simple.
 
 ## Not yet implemented
 - The demo recording inside the program: several recorded days, chosen when the recording ends (step 9)
-- Final review and preparation for the defence (step 12)
+- The program as a Docker image with Docker Compose, on Kubernetes, and built, tested and deployed
+  automatically by GitHub Actions (step 12)
+- Final review and preparation for the defence (step 13)

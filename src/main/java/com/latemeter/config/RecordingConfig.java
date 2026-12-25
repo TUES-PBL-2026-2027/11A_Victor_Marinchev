@@ -21,6 +21,11 @@ public class RecordingConfig {
 	/** Spring calls close() on shutdown, so Ctrl+C finishes the current gzip file properly. */
 	@Bean
 	SnapshotRecorder snapshotRecorder(LateMeterProperties properties) {
+		if (!properties.collection().enabled()) {
+			// Otherwise the instance would start and silently record nothing.
+			throw new IllegalArgumentException("latemeter.record.enabled needs latemeter.collection.enabled=true: "
+					+ "the recording is written by the collection");
+		}
 		return new SnapshotRecorder(directory(properties));
 	}
 

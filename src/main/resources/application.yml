@@ -5,7 +5,8 @@ spring:
   config:
     import: optional:file:.env[.properties]
   datasource:
-    url: jdbc:postgresql://localhost:5432/${POSTGRES_DB:latemeter}
+    # POSTGRES_HOST: the name of the database container or Service; localhost for ./mvnw spring-boot:run.
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:5432/${POSTGRES_DB:latemeter}
     username: ${POSTGRES_USER:latemeter}
     password: ${POSTGRES_PASSWORD}
   flyway:
@@ -20,6 +21,15 @@ spring:
         cachecontrol:
           no-cache: true
 
+# Only the health endpoint, for the probes of Kubernetes: /actuator/health/liveness and
+# /actuator/health/readiness (ready only after the import at startup). Both are the defaults of
+# Spring Boot 4.2; written here so that no other endpoint is opened by accident.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
 # The time zone is not configured here: it is ServiceTime.SOFIA in the code,
 # because the GTFS times mean Sofia time and main() needs it before Spring starts.
 latemeter:
@@ -33,6 +43,10 @@ latemeter:
     # The real moment of arrival is known to about this precision. The vehicles report
     # every 5 seconds or so; 15 seconds is enough for delays measured in minutes.
     poll-interval: 15s
+  collection:
+    # false: this instance only serves the page and the API, e.g. the web pods in Kubernetes,
+    # so that only one instance downloads the vehicle positions and stores the arrivals.
+    enabled: true
   record:
     # true: the collection also saves the vehicle positions of the tracked lines and the day's
     # timetable into the directory, for the demo; e.g. java -jar ... --latemeter.record.enabled=true

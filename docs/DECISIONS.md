@@ -836,3 +836,31 @@ Check on port 8081 in a temporary schema (dropped afterwards), demo mode with th
   recognised by `text=auto`; `*.pb` stays marked binary, as before. `git add --renormalize .`
   changed no file in the repository: the index already had LF everywhere. Rejected: relying
   on each developer's `core.autocrlf`, which differs between machines.
+
+## 2026-12-25 – Step 12: deployment (ВОТ), the settings it needs
+- **One image, two Deployments: latemeter-web (2 replicas, RollingUpdate, no collection) and
+  latemeter-collector (1 replica, Recreate).** Rejected: one Deployment of 1 collecting replica (a poor
+  Rolling Update to show), 2 collecting replicas (each would download the positions every 15 seconds,
+  rejected in step 9), leader election (much more code for the same result). Recreate stops the
+  collection for about 40 seconds at a deploy (start and import); the rule "exactly one collector" is
+  worth it. Two collectors at once would not store duplicates anyway (UNIQUE + ON CONFLICT DO NOTHING).
+- **`latemeter.collection.enabled` (default true) turns the collection off; the scheduler then does
+  nothing and says so once in the log.** A plain boolean in `CollectionScheduler`, not a conditional
+  bean, so that a plain JUnit test checks it. A missing setting means on (`@DefaultValue("true")`):
+  a boolean left out of a record would be false and silently stop the collection. Recording refuses to
+  start without the collection, which writes it.
+- **Every pod imports the timetable, at startup and at 04:30.** Reason: the default day type comes from
+  `ServiceCalendar`, which only an import fills, in memory. Concurrent imports are safe: every write is
+  an `ON CONFLICT DO UPDATE` in one transaction, so the second waits for the rows of the first and ends
+  in the same state. Rejected: importing only in the collector (the web pods would take the day type
+  from the day of the week, wrong on 24–25 December); an advisory lock around the import (not needed).
+  Flyway is safe too: it holds a PostgreSQL advisory lock while migrating (`PostgreSQLAdvisoryLockTemplate`
+  in flyway-database-postgresql 12.11.0), so pods that start together migrate once.
+- **Actuator, only for the liveness and readiness probes.** In Spring Boot 4.2 the probes are on and only
+  `health` is exposed by default (checked in the metadata of the 4.2.0 jars); application.yml writes
+  the exposure anyway. Readiness is UP only after the import at startup (checked: 503 for 21 seconds,
+  then UP), so a Rolling Update sends no request to a pod without its calendar. Rejected: a probe on
+  `/api/lines`, which answers during the import.
+- **The database host is `POSTGRES_HOST` (default localhost) in the JDBC URL; the port stays 5432.**
+  Rejected: a `POSTGRES_PORT` variable. Reason: Kubernetes sets `POSTGRES_PORT=tcp://10.x.x.x:5432` in
+  every pod for a Service named `postgres`.

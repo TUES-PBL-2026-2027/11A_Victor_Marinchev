@@ -8,6 +8,7 @@ import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -18,7 +19,8 @@ import com.latemeter.service.FeedUnavailableException;
 
 /**
  * Runs the collection all the time and writes a short summary in the log every few minutes.
- * Not in the demo, where DemoReplayRunner replays the whole recording at once.
+ * Not in the demo, where DemoReplayRunner replays the whole recording at once; does nothing
+ * with latemeter.collection.enabled=false.
  */
 @Component
 @Profile("!demo")
@@ -30,6 +32,7 @@ public class CollectionScheduler {
 
 	private final ArrivalCollector collector;
 	private final Clock clock;
+	private final boolean enabled;
 
 	private Instant summaryStart;
 	private int downloads;
@@ -40,14 +43,24 @@ public class CollectionScheduler {
 	private int demoPositions;
 	private final Set<String> unknownTrips = new HashSet<>();
 
-	public CollectionScheduler(ArrivalCollector collector, Clock clock) {
+	/** @param enabled false in the web pods of Kubernetes: only one instance may collect */
+	public CollectionScheduler(ArrivalCollector collector, Clock clock,
+			@Value("${latemeter.collection.enabled}") boolean enabled) {
 		this.collector = collector;
 		this.clock = clock;
+		this.enabled = enabled;
 		this.summaryStart = clock.instant();
+		if (!enabled) {
+			log.info("Collection is off (latemeter.collection.enabled=false): "
+					+ "this instance only serves the page and the API");
+		}
 	}
 
 	@Scheduled(fixedDelayString = "${latemeter.realtime.poll-interval}")
 	public void collect() {
+		if (!enabled) {
+			return;
+		}
 		try {
 			add(collector.collect());
 		}

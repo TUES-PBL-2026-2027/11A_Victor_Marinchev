@@ -4,7 +4,7 @@
 spring:
   # A schema of its own, so the demo never mixes with the collected data in public.
   datasource:
-    url: jdbc:postgresql://localhost:5432/${POSTGRES_DB:latemeter}?currentSchema=latemeter_demo
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:5432/${POSTGRES_DB:latemeter}?currentSchema=latemeter_demo
   flyway:
     schemas: latemeter_demo
 

@@ -8,6 +8,7 @@ import java.time.Clock;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Queue;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
@@ -34,12 +35,27 @@ class CollectionSchedulerTest {
 				() -> List.of(heading("T1", "C", "08:06:45"))));
 		CollectionScheduler scheduler = new CollectionScheduler(
 				new ArrivalCollector(() -> rounds.remove().fetch(), fixture.detector, fixture.observations),
-				Clock.systemUTC());
+				Clock.systemUTC(), true);
 
 		while (!rounds.isEmpty()) {
 			scheduler.collect();
 		}
 
 		assertEquals(1, fixture.stored().size());
+	}
+
+	@Test
+	void turnedOffItNeverDownloads() {
+		AtomicInteger downloads = new AtomicInteger();
+		CollectionScheduler scheduler = new CollectionScheduler(new ArrivalCollector(() -> {
+			downloads.incrementAndGet();
+			return List.of(heading("T1", "B", "08:06:00"));
+		}, fixture.detector, fixture.observations), Clock.systemUTC(), false);
+
+		scheduler.collect();
+		scheduler.collect();
+
+		assertEquals(0, downloads.get());
+		assertEquals(0, fixture.stored().size());
 	}
 }

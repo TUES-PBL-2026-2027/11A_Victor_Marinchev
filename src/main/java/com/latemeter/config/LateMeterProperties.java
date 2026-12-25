@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.core.io.Resource;
 
 import com.latemeter.model.LineKey;
@@ -11,7 +12,8 @@ import com.latemeter.model.LineKey;
 /** The latemeter section of application.yml. */
 @ConfigurationProperties("latemeter")
 public record LateMeterProperties(List<LineKey> trackedLines, ScheduleProperties schedule,
-		RealtimeProperties realtime, AnalysisProperties analysis, RecordProperties record, DemoProperties demo) {
+		RealtimeProperties realtime, @DefaultValue CollectionProperties collection, AnalysisProperties analysis,
+		RecordProperties record, DemoProperties demo) {
 
 	public LateMeterProperties {
 		if (trackedLines == null || trackedLines.isEmpty()) {
@@ -34,6 +36,10 @@ public record LateMeterProperties(List<LineKey> trackedLines, ScheduleProperties
 
 	/** @param source the web address of the vehicle positions, or a local file with one download */
 	public record RealtimeProperties(Resource source) {
+	}
+
+	/** @param enabled false: this instance only serves the page and the API, without collecting */
+	public record CollectionProperties(@DefaultValue("true") boolean enabled) {
 	}
 
 	/** @param percentile the cautious mode of the realistic timetable, e.g. 90 */

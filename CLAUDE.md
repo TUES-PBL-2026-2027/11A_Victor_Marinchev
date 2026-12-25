@@ -1,9 +1,8 @@
 # LateMeter
 
-A Java application that measures the delays of public transport in Sofia and
-builds a realistic timetable, by comparing the real-time vehicle positions of ЦГМ
-(GTFS Realtime) with the static timetable (GTFS). A software-development course
-project that will be defended in front of teachers.
+A Java application that measures the delays of public transport in Sofia and builds a realistic
+timetable, by comparing the real-time vehicle positions of ЦГМ (GTFS Realtime) with the static
+timetable (GTFS). A software-development course project that will be defended in front of teachers.
 
 The specification is in `docs/`: the project proposal, the E/R model and schema,
 `V1__init.sql` and the grading criteria. Follow them; do not change the technologies,
@@ -19,7 +18,7 @@ the schema or the architecture without asking. Reasons for the rules: `docs/DECI
 - Tests: JUnit 6.1.3 (Jupiter, version managed by Spring Boot 4.2), no Mockito.
   Instead of the database: InMemory*Repository; RepositoryContract checks that
   they behave like the JDBC versions.
-- The time zone is defined only in `ServiceTime.SOFIA`; exception: `TZ` in compose.yaml.
+- The time zone is defined only in `ServiceTime.SOFIA`; exception: `TZ` of the PostgreSQL container.
 - The delay is computed only by `ArrivalObservation.delay()` (the GTFS
   "noon minus 12h" rule), never in SQL. Median and percentile are in Java.
 - Trips are never deleted: they become `active = false`.
@@ -27,23 +26,15 @@ the schema or the architecture without asking. Reasons for the rules: `docs/DECI
   comments; schema changes go in a new migration.
 
 ## Data
-- Static GTFS: https://gtfs.sofiatraffic.bg/api/v1/static
-- Real time: https://gtfs.sofiatraffic.bg/api/v1/vehicle-positions
-- Source: Sofia Urban Mobility Centre (ЦГМ), license CC BY 4.0 – the README
-  must credit the source.
-- Tracked lines are in `application.yml` (number + vehicle type). A new line =
-  one new entry + restart.
+- https://gtfs.sofiatraffic.bg/api/v1/static (GTFS), …/api/v1/vehicle-positions (real time)
+- Source: Sofia Urban Mobility Centre (ЦГМ), license CC BY 4.0 – the README must credit the source.
+- Tracked lines are in `application.yml` (number + vehicle type). A new line = one new entry + restart.
 
 ## Documentation
-When unsure how something works, check the official source for the exact version
-in pom.xml (or the library's source code), not memory or old examples.
-- GTFS: https://gtfs.org/documentation/schedule/reference/
-- GTFS Realtime: https://gtfs.org/documentation/realtime/reference/
-- Spring Boot: https://docs.spring.io/spring-boot/
-- Spring Framework (JdbcClient): https://docs.spring.io/spring-framework/reference/
-- Flyway: https://documentation.red-gate.com/flyway
-- JUnit: https://docs.junit.org/current/user-guide/
-- Patterns: https://refactoring.guru/design-patterns
+When unsure how something works, check the official source for the exact version in pom.xml (or the
+library's source code), not memory or old examples: gtfs.org (Schedule and Realtime reference),
+docs.spring.io (Boot, Framework), documentation.red-gate.com/flyway, docs.junit.org, refactoring.guru,
+kubernetes.io/docs, docs.docker.com, docs.github.com/actions.
 
 ## Agreed details
 - Day type: WEEKEND if more than half of the service's dates are Saturday or
@@ -112,16 +103,20 @@ in pom.xml (or the library's source code), not memory or old examples.
   i18n.js: one `"key": "value"` per line, checked by PageTranslationsTest (also "90%" vs config).
   Under 480 px the timetable shows the headsign under the line and the delay under the expected time.
 
-## Tests
-- `./mvnw test` – unit tests, no database (also in CI).
-- `docker compose up -d`, then `./mvnw verify -Pit` – also the integration tests
-  against PostgreSQL, in a separate schema `latemeter_it`.
+## Deployment (step 12, ВОТ)
+- One image (multi-stage, non-root); latemeter-web (2 replicas, RollingUpdate, `latemeter.collection.enabled
+  =false`) and latemeter-collector (1, Recreate). Every pod imports (fills ServiceCalendar). Probes: Actuator.
+- Docker Desktop Kubernetes: own PostgreSQL 17 (StatefulSet, PV + PVC), ConfigMap, NodePort 30080; the
+  password only in the Secret latemeter-db. CI: test (with -Pit) → GHCR, tag = SHA → self-hosted deploy.
+- compose.yaml: volume `latemeter-data` is never renamed (the collected data); while collector.jar runs
+  (until 27.12) only `docker compose up -d postgres`, as it holds port 8080.
 
 ## How we work
 - One step at a time; the next one only when I say so.
 - Every step comes with tests for the new code: JUnit with in-memory repositories;
   the real database only when the test is impossible without it.
-- Before the report, run `./mvnw test` and `./mvnw verify -Pit`.
+- Before the report: `./mvnw test` (unit, no database) and, with `docker compose up -d postgres`,
+  `./mvnw verify -Pit` (also the integration tests, schema `latemeter_it`).
 - After each step: what you did, how to run it, what to check.
 - Explain to me briefly in Bulgarian – I have to defend it.
 - Everything for developers is in English: code, names, comments, logs, exceptions,
@@ -140,4 +135,5 @@ in pom.xml (or the library's source code), not memory or old examples.
   No session details – the code history is in Git.
 
 ## Progress
-Steps 1–11 done (9: demo data after the recording). Next: 12 – final review, defence. Details: docs/STATUS.md
+Steps 1–11 done (9: demo data after the recording). Now 12 – ВОТ: settings done; next Docker files, CI
+with GHCR, Kubernetes after 27.12. Then 13 – final review, defence. Details: docs/STATUS.md

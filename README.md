@@ -38,6 +38,12 @@ the timetable of the tracked lines (about 20 seconds) and starts collecting. The
 imported again every day at 04:30. The tracked lines are in `src/main/resources/application.yml`;
 adding a line is one more entry there and a restart.
 
+The database is found by `POSTGRES_HOST` (default `localhost`), `POSTGRES_DB`, `POSTGRES_USER` and
+`POSTGRES_PASSWORD`, from the environment or `.env`. With `--latemeter.collection.enabled=false` (or
+`LATEMETER_COLLECTION_ENABLED=false`) a copy only serves the page and the API, so that several copies
+can run while one collects. `/actuator/health/liveness` and `/actuator/health/readiness` say whether it
+is alive and ready; it is ready after the import at startup.
+
 ## Demo mode
 
 The demo needs no internet, only the database. It imports a recorded timetable, replays
