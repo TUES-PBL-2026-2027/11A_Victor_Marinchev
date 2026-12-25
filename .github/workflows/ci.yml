@@ -1,5 +1,7 @@
-name: CI
+name: CI/CD
 
+# Every push and pull request is built and tested, and its image is built. Only a push to main
+# publishes the image to GitHub Container Registry, tagged with the commit SHA and latest.
 on:
   push:
   pull_request:
@@ -9,20 +11,99 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer push to a branch makes the older run useless; on main every commit is published.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  build:
+  build-test:
+    name: Build and test
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
 
-      - name: Build and test
-        run: ./mvnw -B verify
+      # The integration tests need PostgreSQL on localhost:5432, as with compose.yaml. A container of
+      # this job only, with a random password: no secret is needed, so pull requests from forks work too.
+      - name: Start PostgreSQL for the integration tests
+        run: |
+          POSTGRES_PASSWORD="$(openssl rand -hex 16)"
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          echo "POSTGRES_PASSWORD=$POSTGRES_PASSWORD" >> "$GITHUB_ENV"
+          docker run --detach --name postgres --publish 5432:5432 \
+            --env POSTGRES_DB=latemeter --env POSTGRES_USER=latemeter \
+            --env POSTGRES_PASSWORD="$POSTGRES_PASSWORD" --env TZ=Europe/Sofia \
+            postgres:17
+          # Over TCP: during its first start the image runs a temporary server on the socket only.
+          for _ in $(seq 1 30); do
+            if docker exec postgres pg_isready --quiet -h 127.0.0.1 -U latemeter -d latemeter; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs postgres
+          exit 1
+
+      - name: Unit and integration tests
+        run: ./mvnw -B verify -Pit
+
+      - name: Keep the test reports of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: |
+            target/surefire-reports/
+            target/failsafe-reports/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  image:
+    name: Build and push the image
+    needs: build-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # To publish to ghcr.io with the GITHUB_TOKEN of this run; no personal token is needed.
+      packages: write
+    env:
+      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # The registry needs a lower-case name: ghcr.io/tues-pbl-2026-2027/11a_victor_marinchev.
+      - name: Image name
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build, and push on main
+        uses: docker/build-push-action@v7
+        with:
+          # The checked-out folder, so that .dockerignore applies.
+          context: .
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+          # The source label links the package to this repository, which then grants it access.
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.description=LateMeter: delays of the public transport in Sofia
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

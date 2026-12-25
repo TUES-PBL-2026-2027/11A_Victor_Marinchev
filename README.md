@@ -151,7 +151,7 @@ are codes, not sentences: `404 UNKNOWN_LINE`, `404 UNKNOWN_STOP`, `404 UNKNOWN_P
 ## Tests
 
 ```sh
-./mvnw test                   # unit tests, no database (also run by GitHub Actions)
+./mvnw test                   # unit tests, no database
 docker compose up -d postgres
 ./mvnw verify -Pit            # also the integration tests against PostgreSQL
 ```
@@ -159,6 +159,24 @@ docker compose up -d postgres
 Unit tests use in-memory repositories instead of a database or mocks; a shared contract test
 checks that they behave like the JDBC ones. Integration tests use a separate schema,
 `latemeter_it`.
+
+## CI/CD
+
+GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs on every push and pull
+request:
+
+1. **Build and test**: `./mvnw -B verify -Pit`, the unit and the integration tests, against a
+   PostgreSQL 17 container started by the job with a random password.
+2. **Build and push the image**, only if the tests passed: the `Dockerfile` is built every time; on a
+   push to `main` the image is published to GitHub Container Registry with two tags, the commit SHA
+   (unique, the one a deployment uses) and `latest`:
+
+```sh
+docker pull ghcr.io/tues-pbl-2026-2027/11a_victor_marinchev:latest
+```
+
+The job publishes with the `GITHUB_TOKEN` of the run (`packages: write` for this job only), so no
+personal token is stored in the repository.
 
 ## Limitations
 

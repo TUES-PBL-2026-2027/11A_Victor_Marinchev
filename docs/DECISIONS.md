@@ -82,6 +82,8 @@ why. Code-level details are in the Git history.
 - **Integration tests use a separate schema, `latemeter_it`, run with `-Pit`.**
   Rejected: running them in CI against a database. Reason: CI stays fast
   and simple. The separate schema keeps the collected data in public untouched.
+  (replaced on 2026-12-25 – see "Step 12: CI that tests, builds and publishes the image": CI runs
+  them against a PostgreSQL container of its own)
 - **One abstract `RepositoryContract` runs against both memory and PostgreSQL.**
   Reason: it proves the in-memory repositories behave like the real ones.
 - **A duplicate observation is skipped (ON CONFLICT DO NOTHING).**
@@ -895,3 +897,29 @@ Check on port 8081 in a temporary schema (dropped afterwards), demo mode with th
   the network, the user and the `.dockerignore` rules.
 - **Until the demo recording stops (27 December), only `docker compose up -d postgres`:** the
   recording collector holds port 8080.
+
+## 2026-12-25 – Step 12: CI that tests, builds and publishes the image
+- **CI runs the integration tests too (`./mvnw -B verify -Pit`), against a `postgres:17` container that
+  the job starts with `docker run` and a random password (masked in the log).** This replaces "only
+  locally" of step 3; the ВОТ criteria ask for unit and integration tests in the pipeline. Rejected: a
+  service container with the password in a repository secret, because secrets are not given to pull
+  requests from forks, so their runs would fail; and a fixed password in the workflow, a password in
+  the code. The job waits with `pg_isready -h 127.0.0.1`: during its first start the image runs a
+  temporary server on the socket only, which a socket check would take for the real one.
+- **Two jobs: `build-test`, then `image` (`needs: build-test`), so no image is built from code that
+  failed its tests.** Every run builds the image, which checks the Dockerfile in pull requests too; only
+  a push to `main` logs in and pushes. Tags: the full commit SHA (unique, the one a deployment will use)
+  and `latest`. Rejected: tags from docker/metadata-action, more than the two tags need.
+- **GitHub Container Registry with the run's `GITHUB_TOKEN`; `packages: write` only in the `image`
+  job, the workflow default is `contents: read`.** Rejected: Docker Hub, which needs an account and a
+  token stored as a secret. The image is `ghcr.io/tues-pbl-2026-2027/11a_victor_marinchev`, named after
+  the repository, not `latemeter`, so that it cannot clash with another student's package in the same
+  organisation. The label `org.opencontainers.image.source` links the package to the repository.
+- **The build layers are cached in the GitHub Actions cache (`type=gha`)**, so the dependency layer is
+  reused until pom.xml changes.
+- **`cancel-in-progress` only outside `main`:** a newer push makes an older branch run useless, but on
+  `main` every commit is published (and later deployed).
+- **The actions are at their current major versions** (checkout v7, setup-java v6, upload-artifact v7,
+  docker/setup-buildx-action v4, login-action v4, build-push-action v7), checked on 25 December. The
+  workflow passed actionlint 1.7.12 with shellcheck. `DeploymentFilesTest` checks that the image job
+  needs the tests, pushes only from main with the SHA tag, and alone has `packages: write`.

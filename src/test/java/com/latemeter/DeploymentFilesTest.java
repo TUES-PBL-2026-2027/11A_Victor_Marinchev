@@ -16,8 +16,8 @@ import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
 
 /**
- * The rules of the Docker files that a mistake would break quietly: the collected data, the
- * password and the user the application runs as. Reads the files of the project as text.
+ * The rules of the Docker and CI files that a mistake would break quietly: the collected data, the
+ * password, the user the application runs as, and what is published. Reads the files of the project.
  */
 class DeploymentFilesTest {
 
@@ -83,6 +83,29 @@ class DeploymentFilesTest {
 		assertFalse(appNetworks.isEmpty());
 		assertEquals(appNetworks, databaseNetworks);
 		appNetworks.forEach(network -> assertTrue(map(compose.get("networks")).containsKey(network), network + ""));
+	}
+
+	@Test
+	void ciTestsWithTheDatabaseAndPublishesOnlyFromMainWithTheCommitTag() throws IOException {
+		Map<String, Object> workflow = yaml(".github/workflows/ci.yml");
+		Map<String, Object> jobs = map(workflow.get("jobs"));
+		Map<String, Object> image = map(jobs.get("image"));
+		Map<String, Object> build = list(image.get("steps")).stream().map(DeploymentFilesTest::map)
+				.filter(step -> String.valueOf(step.get("uses")).startsWith("docker/build-push-action@"))
+				.findFirst().orElseThrow();
+		Map<String, Object> buildInputs = map(build.get("with"));
+
+		assertTrue(list(map(jobs.get("build-test")).get("steps")).stream().map(DeploymentFilesTest::map)
+				.anyMatch(step -> "./mvnw -B verify -Pit".equals(step.get("run"))), "unit and integration tests");
+		assertEquals("build-test", image.get("needs"), "no image from code that failed its tests");
+		assertEquals("${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}",
+				map(image.get("env")).get("PUBLISH"));
+		assertEquals("${{ env.PUBLISH == 'true' }}", buildInputs.get("push"));
+		assertTrue(String.valueOf(buildInputs.get("tags")).contains("${{ env.IMAGE }}:${{ github.sha }}"));
+		// Only the image job may write packages; the rest of the workflow only reads the code.
+		assertEquals(Map.of("contents", "read"), workflow.get("permissions"));
+		assertEquals(Map.of("contents", "read", "packages", "write"), image.get("permissions"));
+		assertFalse(map(jobs.get("build-test")).containsKey("permissions"));
 	}
 
 	private static List<String> lines(String file) throws IOException {

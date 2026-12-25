@@ -10,7 +10,7 @@ the schema or the architecture without asking. Reasons for the rules: `docs/DECI
 
 ## Decisions that do not change
 - Java 21, Spring Boot 4.2, PostgreSQL in Docker, Spring JDBC (JdbcClient) + Flyway
-- Build: Maven Wrapper + Docker Compose; GitHub Actions CI runs `./mvnw verify`
+- Build: Maven Wrapper + Docker Compose; GitHub Actions CI runs `./mvnw verify -Pit` (own PostgreSQL)
 - Layers: api/scheduler → service → data; model is used by all of them;
   no layer calls the layer above it. Configuration lives in the config package.
 - Patterns: Strategy (DelayEstimator) and Adapter (RealtimeFeed), in the classic
@@ -135,5 +135,5 @@ kubernetes.io/docs, docs.docker.com, docs.github.com/actions.
   No session details – the code history is in Git.
 
 ## Progress
-Steps 1–11 done (9: demo data after the recording). Now 12 – ВОТ: settings, Docker done; next CI
-with GHCR, Kubernetes after 27.12. Then 13 – final review, defence. Details: docs/STATUS.md
+Steps 1–11 done (9: demo data after the recording). Now 12 – ВОТ: settings, Docker, CI with GHCR done;
+next Kubernetes and the deploy job after 27.12. Then 13 – final review, defence. Details: docs/STATUS.md

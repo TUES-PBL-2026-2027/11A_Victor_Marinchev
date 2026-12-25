@@ -1,6 +1,6 @@
 # LateMeter – status
 Last updated: 2026-12-25, step 12 (containers, Kubernetes, CI/CD): the settings for running
-several copies of the program, and the program in Docker
+several copies of the program, the program in Docker, and CI that tests it and publishes its image
 
 The program keeps the official timetable of nine lines up to date in its database.
 It also records when the vehicles of these lines reach their stops, and it can compute
@@ -207,21 +207,26 @@ marked inactive instead of deleted, so the history is kept. Try it against the
 real database with `docker compose up -d postgres`, then `./mvnw verify -Pit`.
 
 ### Automated tests
-`./mvnw test` runs 322 tests in a few seconds, without a database or internet
+`./mvnw test` runs 323 tests in a few seconds, without a database or internet
 access once the libraries are downloaded. They also check that the Bulgarian and the
 English texts of the page have the same entries, that every code the API can return
 has a translation, that every file the page loads is part of the program, each library
-with its license, and that the browser always gets the current page after an update
-instead of an old copy from its cache. `./mvnw verify -Pit` also runs 21
+with its license, that the browser always gets the current page after an update
+instead of an old copy from its cache, and that the Docker and CI files keep their rules (the
+data volume, no password in them, a normal user, publishing only from main). `./mvnw verify -Pit` also runs 21
 integration tests against PostgreSQL, in a separate schema, so collected data is
 not touched.
 
 ### Continuous integration
-GitHub Actions is set up to build the project and run the unit tests on every push
-and pull request. The results are in the Actions tab of the repository. The
-integration tests run only locally, to keep CI fast and simple.
+On every push and pull request GitHub Actions builds the program and runs all its tests, the
+integration tests too, against a database of its own that lives only during the run. Then it builds
+the Docker image; after a push to `main` it also publishes it to GitHub Container Registry, marked
+with the commit it was built from and as `latest`, so that anyone can download it with
+`docker pull ghcr.io/tues-pbl-2026-2027/11a_victor_marinchev:latest`. An image is never published from
+code that failed its tests. The results are in the Actions tab of the repository; the published
+image is under Packages. It still has to run on GitHub once after the push.
 
 ## Not yet implemented
 - The demo recording inside the program: several recorded days, chosen when the recording ends (step 9)
-- The program on Kubernetes, and built, tested and deployed automatically by GitHub Actions (step 12)
+- The program on Kubernetes, deployed automatically by GitHub Actions after every push to main (step 12)
 - Final review and preparation for the defence (step 13)

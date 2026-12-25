@@ -73,7 +73,7 @@
 			Integration tests (*IT.java) against the local PostgreSQL from compose.yaml:
 			  docker compose up -d postgres
 			  ./mvnw verify -Pit
-			Not run by "./mvnw test" or CI, which have no database.
+			Not run by "./mvnw test". CI runs them against a PostgreSQL container of its own.
 		-->
 		<profile>
 			<id>it</id>
