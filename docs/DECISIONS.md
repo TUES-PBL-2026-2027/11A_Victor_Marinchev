@@ -39,15 +39,19 @@ why. Code-level details are in the Git history.
 - **Arrival at stop N is the first STOPPED_AT snapshot for N; if there is none,
   the first snapshot heading to N+1.** Skipped stops are not recorded.
   Limitation: in the second case the delay may come out slightly larger.
+  (replaced on 2026-12-17 – see "Step 5: check of the real-time feed")
 - **Arrival is not detected by distance if the feed provides
   current_stop_sequence (to be checked in step 5).** This replaces the distance
   fallback in the project proposal.
+  (replaced on 2026-12-17 – see "Step 5: check of the real-time feed": the feed has no
+  current_stop_sequence, so the change of stop_id is used; still not the distance)
 - **The service date is start_date from the feed, otherwise the closest date by
   timetable.**
 - **Line statistics are grouped by scheduled hour (0–23).**
 - **The realistic timetable groups by line, stop, hour and day type, and needs at
   least 3 observations.** It offers the median or the 90th percentile; the
   percentile is set in the configuration.
+  (replaced on 2026-12-21 – see "Realistic timetable: by trip only")
 - **The ranking uses the median of the absolute delay.**
   Reason: early and late arrivals must not cancel each other out.
 - **The demo mode replays recorded JSON snapshots with a reduced GTFS ZIP and a
@@ -129,6 +133,7 @@ ids. This is a conclusion from the data, not a promise by ЦГМ.
   appear on top of each other (4879 trips for the tracked lines, 3119 after the
   filter). Limitation: no delays are recorded on days with a one-day timetable
   (31 December for some lines, 1 January for all of them).
+  (replaced on 2026-12-23 – see "Import: services of the next 30 days with at least 5 dates")
 - **The import runs at startup and every day at 04:30.** Reason: ЦГМ publishes the
   timetable at about 03:30, and the 7-day window has to move.
 - **A line without trips is not imported.** Reason: the feed has a second, empty
@@ -226,6 +231,7 @@ The evening conclusions hold. The distance is less regular than in the evening, 
   observations in the period, including those of inactive trips. Rejected: one row per line
   and hour. Reason: the project proposal promises the scheduled and the expected time of
   every trip.
+  (the estimate of a row replaced on 2026-12-21 – see "Realistic timetable: by trip only")
 - **The caller passes the DelayEstimator to the realistic timetable.** This is the classic
   Strategy: the client chooses the strategy, the context only uses it. The API will choose
   between the beans `medianEstimator` and `percentileEstimator`. Rejected: an enum and a map
@@ -404,6 +410,7 @@ Check of the recording on Monday 12:01–12:35, port 8081 and a temporary schema
   too, NOT_ENOUGH_DATA. The answer says which: `basis` TRIP or HOUR. This changes the rule of
   step 6 ("by line, stop, hour and day type"). Rejected: the GTFS trip_id. Reason: ЦГМ gives a
   trip a new trip_id with every timetable (step 4), so its history would start again.
+  (the fallback to the hour replaced on 2026-12-21 – see "Realistic timetable: by trip only")
 - **The key uses the clock time, as the hour group uses the clock hour: 25:10 is 01:10.** Checked
   in the database: no line, stop and day type has both 01:10 and 25:10. So the API keeps clock
   times, also in the `time` parameter of the history.
@@ -450,6 +457,8 @@ demo data):
   segments next to it.** Rejected: giving the time since the last seen stop to every segment in
   between. Reason: it cannot be split between them. In the data of 19–21 December 99.1% of the
   pairs are neighbours (26,757 of 27,017).
+  (partly replaced on 2026-12-23 – see "Heat map: one segment across a stop that is never
+  measured")
 - **A segment is the pair of stop ids, so every trip of the line that passes the two stops counts:**
   shorter trips and trips no longer in the timetable too. Rejected: the trip_id or the route variant.
   Reason: a new timetable gives the trips new ids (step 4), as in step 10.
@@ -479,6 +488,7 @@ demo data):
   of the dataviz guide, the same in both themes. The line also gets wider with each step, so the
   order does not depend on colour alone. Reason: the limits are above the ~15 s precision of an
   arrival and split the medians of 19–21 December at about 50%, 75% and 95%.
+  (replaced on 2026-12-21 – see "Heat map: new colour limits, blue for catching up")
 
 Check on port 8081 in a temporary schema (dropped afterwards), demo mode with the recording of
 21 December, next to the running collector:
@@ -767,11 +777,11 @@ Check on port 8081 in a temporary schema (dropped afterwards), demo mode with th
 - **Without `dayType`, the API takes the type of the services that run today, not of the date.**
   WEEKEND when a weekend service of the tracked lines runs today, WEEKDAY when only weekday ones
   do; without any imported service on the date (before the first import, or a day of special
-  timetables only, such as 1 January) the day of the week decides, as before. This replaces "the
-  type of today" of step 7. Reason: on Thursday 24 and Friday 25 December the vehicles ran the
-  weekend timetable (all 26,260 and 11,572 arrivals of the two days were of weekend trips), but the
-  page opened the weekday timetable of every tab. The page itself is unchanged: it shows the day
-  type the API used.
+  timetables only, such as 1 January) the day of the week decides, as before. This replaces
+  "dayType of today" of the API (step 7, CLAUDE.md). Reason: on Thursday 24 and Friday 25 December
+  the vehicles ran the weekend timetable (all 26,260 and 11,572 arrivals of the two days were of
+  weekend trips), but the page opened the weekday one in the realistic timetable, the delay map
+  and the route picker. The page itself is unchanged: it shows the day type the API used.
 - **The dates are kept in memory (`ServiceCalendar`), filled after every successful import from the
   dates of the imported services.** Rejected: a migration with the service dates, a schema change
   only for a default; and a list of public holidays in the code, because ЦГМ decides what runs on a
