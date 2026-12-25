@@ -2,6 +2,7 @@ package com.latemeter.api;
 
 import static com.latemeter.api.ApiTesting.assertError;
 import static com.latemeter.api.ApiTesting.noonOn;
+import static com.latemeter.service.AnalysisFixture.FRI;
 import static com.latemeter.service.AnalysisFixture.MON;
 import static com.latemeter.service.AnalysisFixture.SAT;
 import static com.latemeter.service.AnalysisFixture.SUN;
@@ -13,6 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +29,7 @@ import com.latemeter.service.AnalysisFixture;
 import com.latemeter.service.EstimateStatus;
 import com.latemeter.service.NoDataReason;
 import com.latemeter.service.RealisticScheduleService;
+import com.latemeter.service.ServiceCalendar;
 import com.latemeter.service.StopService;
 import com.latemeter.service.TrackedLines;
 import com.latemeter.service.estimation.MedianDelayEstimator;
@@ -36,6 +40,7 @@ class StopControllerTest {
 	private static final LineDto TRAM_5_DTO = new LineDto("5", VehicleType.TRAM);
 
 	private final AnalysisFixture f = new AnalysisFixture();
+	private final ServiceCalendar calendar = new ServiceCalendar();
 
 	private String stopId;
 
@@ -60,7 +65,7 @@ class StopControllerTest {
 	private StopController controllerOn(LocalDate today) {
 		return new StopController(new StopService(f.stops), new TrackedLines(List.of(TRAM_5)),
 				new RealisticScheduleService(f.stopTimes, f.observations, f.trips, f.routes),
-				new MedianDelayEstimator(), new PercentileDelayEstimator(90), noonOn(today));
+				new MedianDelayEstimator(), new PercentileDelayEstimator(90), calendar, noonOn(today));
 	}
 
 	@Test
@@ -122,6 +127,19 @@ class StopControllerTest {
 		// One day: a value, but marked as few data.
 		assertEquals(List.of(new TimetableRowDto(TRAM_5_DTO, "Център", "08:30:00", "08:31:00",
 				EstimateStatus.FEW_DATA, 1, 60L, null)), weekend.arrivals());
+	}
+
+	@Test
+	void defaultDayTypeIsWeekendOnAHolidayThatRunsTheWeekendTimetable() {
+		// A Friday with the weekend service, as 25 December.
+		calendar.update(Map.of(FRI, Set.of(DayType.WEEKEND)));
+
+		TimetableDto holiday = controllerOn(FRI).timetable(stopId, null, null, null, null);
+		TripHistoryDto history = controllerOn(FRI).history(stopId, "TRAM", "5", "08:30:00", null, null, null, null);
+
+		assertEquals(DayType.WEEKEND, holiday.dayType());
+		assertEquals("08:30:00", holiday.arrivals().get(0).scheduled());
+		assertEquals(DayType.WEEKEND, history.dayType());
 	}
 
 	@Test

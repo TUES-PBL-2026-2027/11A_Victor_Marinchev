@@ -762,3 +762,22 @@ Check on port 8081 in a temporary schema (dropped afterwards), demo mode with th
 | Люлин-3 – УХО (0610), terminal | 173 "starts here", 173 "last stop of the trip" |
 | Невродиспансер (0494), bus 280 | 180 rows, all with days: the 78 holiday trips are gone |
 | Page | BG and EN; at 375 px the sentence wraps in its column, no page scroll, no script errors |
+
+## 2026-12-25 – The default day type comes from today's timetable
+- **Without `dayType`, the API takes the type of the services that run today, not of the date.**
+  WEEKEND when a weekend service of the tracked lines runs today, WEEKDAY when only weekday ones
+  do; without any imported service on the date (before the first import, or a day of special
+  timetables only, such as 1 January) the day of the week decides, as before. This replaces "the
+  type of today" of step 7. Reason: on Thursday 24 and Friday 25 December the vehicles ran the
+  weekend timetable (all 26,260 and 11,572 arrivals of the two days were of weekend trips), but the
+  page opened the weekday timetable of every tab. The page itself is unchanged: it shows the day
+  type the API used.
+- **The dates are kept in memory (`ServiceCalendar`), filled after every successful import from the
+  dates of the imported services.** Rejected: a migration with the service dates, a schema change
+  only for a default; and a list of public holidays in the code, because ЦГМ decides what runs on a
+  holiday and the timetable already says it. A failed import keeps the dates of the last good one;
+  if the import at startup fails, the day of the week decides until the next import.
+- **The demo follows the same rule for the last recorded day,** because it imports the services of
+  the recorded days (a test with a recording that ends on Friday 25 December).
+- **Only the imported services count.** A special timetable with fewer than 5 dates is not imported
+  and does not change the day type of its dates.

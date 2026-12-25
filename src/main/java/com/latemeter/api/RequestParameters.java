@@ -43,9 +43,9 @@ final class RequestParameters {
 		return new DateRange(start, end);
 	}
 
-	/** Without a value, the day type of today's date. */
-	static DayType dayType(String text, LocalDate today) {
-		return isMissing(text) ? DayType.of(today) : enumValue(DayType.class, text, "dayType");
+	/** @param today the day type of today's timetable, used without a value */
+	static DayType dayType(String text, DayType today) {
+		return isMissing(text) ? today : enumValue(DayType.class, text, "dayType");
 	}
 
 	static EstimateMode mode(String text) {

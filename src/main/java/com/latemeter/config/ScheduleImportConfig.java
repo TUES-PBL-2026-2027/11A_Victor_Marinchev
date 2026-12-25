@@ -18,6 +18,7 @@ import com.latemeter.data.repository.TripRepository;
 import com.latemeter.model.ServiceTime;
 import com.latemeter.service.ScheduleImportService;
 import com.latemeter.service.ScheduleSelector;
+import com.latemeter.service.ServiceCalendar;
 
 /** Creates the objects that need settings, so that the other layers do not depend on config. */
 @Configuration(proxyBeanMethods = false)
@@ -45,10 +46,16 @@ public class ScheduleImportConfig {
 		return new ScheduleSelector(properties.trackedLines(), clock);
 	}
 
+	/** Filled by every import; the API takes the default day type from it. */
+	@Bean
+	ServiceCalendar serviceCalendar() {
+		return new ServiceCalendar();
+	}
+
 	@Bean
 	ScheduleImportService scheduleImportService(ScheduleSource source, ScheduleSelector selector,
 			RouteRepository routes, StopRepository stops, TripRepository trips, StopTimeRepository stopTimes,
-			TransactionOperations transaction) {
-		return new ScheduleImportService(source, selector, routes, stops, trips, stopTimes, transaction);
+			TransactionOperations transaction, ServiceCalendar calendar) {
+		return new ScheduleImportService(source, selector, routes, stops, trips, stopTimes, transaction, calendar);
 	}
 }

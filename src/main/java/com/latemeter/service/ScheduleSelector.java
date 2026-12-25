@@ -3,6 +3,7 @@ package com.latemeter.service;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,8 +68,8 @@ public class ScheduleSelector {
 				.filter(route -> trackedLines.contains(route.lineKey()))
 				.toList();
 		List<FeedTrip> allTrips = schedule.trips(distinct(trackedRoutes, Route::gtfsRouteId));
-		Map<String, DayType> dayTypes = dayTypesOfRegularServices(
-				schedule.serviceDates(distinct(allTrips, FeedTrip::serviceId)));
+		Map<String, Set<LocalDate>> serviceDates = schedule.serviceDates(distinct(allTrips, FeedTrip::serviceId));
+		Map<String, DayType> dayTypes = dayTypesOfRegularServices(serviceDates);
 		List<FeedTrip> runningTrips = allTrips.stream()
 				.filter(trip -> dayTypes.containsKey(trip.serviceId()))
 				.toList();
@@ -85,8 +86,21 @@ public class ScheduleSelector {
 		List<Route> routes = trackedRoutes.stream()
 				.filter(route -> routesWithTrips.contains(route.gtfsRouteId()))
 				.toList();
-		return new SelectedSchedule(routes, stopsOf(stopTimes, schedule), trips, dayTypes, stopTimes,
+		return new SelectedSchedule(routes, stopsOf(stopTimes, schedule), trips, dayTypes,
+				dayTypesByDate(distinct(trips, FeedTrip::serviceId), serviceDates, dayTypes), stopTimes,
 				missingLines(routes));
+	}
+
+	/** All dates of the imported services, not only the window: the demo's "today" may be any of them. */
+	private static Map<LocalDate, Set<DayType>> dayTypesByDate(Set<String> importedServices,
+			Map<String, Set<LocalDate>> serviceDates, Map<String, DayType> dayTypes) {
+		Map<LocalDate, Set<DayType>> byDate = new HashMap<>();
+		for (String serviceId : importedServices) {
+			for (LocalDate date : serviceDates.get(serviceId)) {
+				byDate.computeIfAbsent(date, day -> EnumSet.noneOf(DayType.class)).add(dayTypes.get(serviceId));
+			}
+		}
+		return byDate;
 	}
 
 	private Map<String, DayType> dayTypesOfRegularServices(Map<String, Set<LocalDate>> serviceDates) {

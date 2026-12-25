@@ -74,7 +74,8 @@ class ScheduleImportIT {
 				List.of(new LineKey("604", VehicleType.BUS), new LineKey("6", VehicleType.TROLLEYBUS)), clock);
 		new ScheduleImportService(GtfsZip.sourceOf(zip.writeTo(folder.resolve("gtfs.zip"))), selector,
 				new JdbcRouteRepository(jdbc), new JdbcStopRepository(jdbc), new JdbcTripRepository(jdbc),
-				new JdbcStopTimeRepository(jdbc), new TransactionTemplate(new JdbcTransactionManager(dataSource)))
+				new JdbcStopTimeRepository(jdbc), new TransactionTemplate(new JdbcTransactionManager(dataSource)),
+				new ServiceCalendar())
 				.importSchedule();
 	}
 }

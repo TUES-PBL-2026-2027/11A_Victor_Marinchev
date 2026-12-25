@@ -16,6 +16,7 @@ import com.latemeter.model.LineKey;
 import com.latemeter.service.DelayStatisticsService;
 import com.latemeter.service.LineStatistics;
 import com.latemeter.service.SegmentDelayService;
+import com.latemeter.service.ServiceCalendar;
 import com.latemeter.service.TrackedLines;
 
 /**
@@ -29,13 +30,15 @@ public class LineController {
 	private final TrackedLines trackedLines;
 	private final DelayStatisticsService statistics;
 	private final SegmentDelayService segments;
+	private final ServiceCalendar calendar;
 	private final Clock clock;
 
 	public LineController(TrackedLines trackedLines, DelayStatisticsService statistics, SegmentDelayService segments,
-			Clock clock) {
+			ServiceCalendar calendar, Clock clock) {
 		this.trackedLines = trackedLines;
 		this.statistics = statistics;
 		this.segments = segments;
+		this.calendar = calendar;
 		this.clock = clock;
 	}
 
@@ -63,7 +66,7 @@ public class LineController {
 	 * The heat map: the delay the line adds between neighbouring stops, by hour.
 	 *
 	 * @param type    e.g. TRAM; case ignored
-	 * @param dayType WEEKDAY or WEEKEND; by default the type of today's date
+	 * @param dayType WEEKDAY or WEEKEND; by default the type of today's timetable
 	 */
 	@GetMapping("/{type}/{number}/segments")
 	public LineSegmentsDto segments(@PathVariable("type") String type, @PathVariable("number") String number,
@@ -72,7 +75,7 @@ public class LineController {
 			@RequestParam(name = "to", required = false) String to) {
 		LineKey line = trackedLines.find(type, number).orElseThrow(() -> new ApiException(ErrorCode.UNKNOWN_LINE));
 		LocalDate today = LocalDate.now(clock);
-		DayType chosenDayType = RequestParameters.dayType(dayType, today);
+		DayType chosenDayType = RequestParameters.dayType(dayType, calendar.dayTypeOf(today));
 		DateRange period = RequestParameters.period(from, to, today);
 		return LineSegmentsDto.of(segments.segments(line, chosenDayType, period), chosenDayType, period.from(),
 				period.to());
@@ -83,13 +86,13 @@ public class LineController {
 	 * stop along the route. Needs no period, as it comes from the timetable only.
 	 *
 	 * @param type    e.g. TRAM; case ignored
-	 * @param dayType WEEKDAY or WEEKEND; by default the type of today's date
+	 * @param dayType WEEKDAY or WEEKEND; by default the type of today's timetable
 	 */
 	@GetMapping("/{type}/{number}/directions")
 	public LineDirectionsDto directions(@PathVariable("type") String type, @PathVariable("number") String number,
 			@RequestParam(name = "dayType", required = false) String dayType) {
 		LineKey line = trackedLines.find(type, number).orElseThrow(() -> new ApiException(ErrorCode.UNKNOWN_LINE));
-		DayType chosenDayType = RequestParameters.dayType(dayType, LocalDate.now(clock));
+		DayType chosenDayType = RequestParameters.dayType(dayType, calendar.dayTypeOf(LocalDate.now(clock)));
 		return new LineDirectionsDto(LineDto.of(line), chosenDayType,
 				segments.routes(line, chosenDayType).stream().map(LineDirectionsDto.Direction::of).toList());
 	}

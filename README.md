@@ -108,7 +108,8 @@ The reasons behind these and other decisions are in [docs/DECISIONS.md](docs/DEC
 | `GET /api/lines/{type}/{number}/directions` | the same directions with their stops in route order, without delays, for choosing a stop; only `dayType` |
 
 Every other request also takes `from` and `to` (e.g. `2026-12-21`); without them the last 28 days
-are used, and without `dayType` the type of today. Delays are whole seconds, times are
+are used, and without `dayType` the type of today's timetable: weekend when weekend trips run today,
+as on 24 and 25 December, otherwise by the day of the week. Delays are whole seconds, times are
 `HH:MM:SS`. An estimate needs at least 3 arrivals, otherwise it is `NOT_ENOUGH_DATA`; only a
 trip of the realistic timetable (and its history) gives a value from 1–2 days, as `FEW_DATA`.
 The statistics, the ranking and the heat map also give `trips` (a trip on one service date) and

@@ -17,6 +17,7 @@ import com.latemeter.model.DayType;
 import com.latemeter.model.LineKey;
 import com.latemeter.model.Stop;
 import com.latemeter.service.RealisticScheduleService;
+import com.latemeter.service.ServiceCalendar;
 import com.latemeter.service.StopService;
 import com.latemeter.service.TrackedLines;
 import com.latemeter.service.TripHistory;
@@ -39,16 +40,18 @@ public class StopController {
 	private final RealisticScheduleService timetable;
 	private final DelayEstimator median;
 	private final DelayEstimator percentile;
+	private final ServiceCalendar calendar;
 	private final Clock clock;
 
 	public StopController(StopService stops, TrackedLines trackedLines, RealisticScheduleService timetable,
 			@Qualifier("medianEstimator") DelayEstimator median,
-			@Qualifier("percentileEstimator") DelayEstimator percentile, Clock clock) {
+			@Qualifier("percentileEstimator") DelayEstimator percentile, ServiceCalendar calendar, Clock clock) {
 		this.stops = stops;
 		this.trackedLines = trackedLines;
 		this.timetable = timetable;
 		this.median = median;
 		this.percentile = percentile;
+		this.calendar = calendar;
 		this.clock = clock;
 	}
 
@@ -62,7 +65,7 @@ public class StopController {
 
 	/**
 	 * @param stopId  the id from the search
-	 * @param dayType WEEKDAY or WEEKEND; by default the type of today's date
+	 * @param dayType WEEKDAY or WEEKEND; by default the type of today's timetable
 	 * @param mode    median (default) or percentile
 	 */
 	@GetMapping("/{stopId}/timetable")
@@ -73,7 +76,7 @@ public class StopController {
 			@RequestParam(name = "to", required = false) String to) {
 		Stop stop = findStop(stopId);
 		LocalDate today = LocalDate.now(clock);
-		DayType chosenDayType = RequestParameters.dayType(dayType, today);
+		DayType chosenDayType = RequestParameters.dayType(dayType, calendar.dayTypeOf(today));
 		EstimateMode chosenMode = RequestParameters.mode(mode);
 		DateRange period = RequestParameters.period(from, to, today);
 		List<TimetableRowDto> rows = timetable.timetable(stop.id(), chosenDayType, period, estimator(chosenMode))
@@ -88,7 +91,7 @@ public class StopController {
 	 *
 	 * @param type    e.g. TRAM; case ignored
 	 * @param time    the scheduled clock time "HH:MM:SS", as in the timetable rows
-	 * @param dayType WEEKDAY or WEEKEND; by default the type of today's date
+	 * @param dayType WEEKDAY or WEEKEND; by default the type of today's timetable
 	 * @param mode    median (default) or percentile
 	 */
 	@GetMapping("/{stopId}/lines/{type}/{number}/history")
@@ -103,7 +106,7 @@ public class StopController {
 		LineKey line = trackedLines.find(type, number).orElseThrow(() -> new ApiException(ErrorCode.UNKNOWN_LINE));
 		LocalTime scheduled = RequestParameters.clockTime(time, "time");
 		LocalDate today = LocalDate.now(clock);
-		DayType chosenDayType = RequestParameters.dayType(dayType, today);
+		DayType chosenDayType = RequestParameters.dayType(dayType, calendar.dayTypeOf(today));
 		EstimateMode chosenMode = RequestParameters.mode(mode);
 		DateRange period = RequestParameters.period(from, to, today);
 		TripHistory history = timetable.history(stop.id(), line, scheduled, chosenDayType, period,

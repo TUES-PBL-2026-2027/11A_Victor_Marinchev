@@ -1,8 +1,6 @@
 # LateMeter – status
-Last updated: 2026-12-23, after step 11, the realistic timetable by trip only, trips and
-days next to the observations, an easier choice of the stop, and the delay map across a stop
-that is never measured; the import keeps the regular trips over the holidays, and a trip without
-data says why
+Last updated: 2026-12-25, after the review before the deployment step: the default day type
+comes from the timetable that runs today
 
 The program keeps the official timetable of nine lines up to date in its database.
 It also records when the vehicles of these lines reach their stops, and it can compute
@@ -53,7 +51,8 @@ realistic timetable (`/stops/204/timetable?mode=percentile`), one trip of it day
 (`/stops/204/lines/TROLLEYBUS/5/history?time=12:36:00`), the ranking (`/ranking`), the
 heat map of a line (`/lines/TRAM/20/segments`), and the directions of a line with their stops in
 order (`/lines/TRAM/20/directions`).
-Without dates, the last 28 days are used; without a day type, the type of today. Delays
+Without dates, the last 28 days are used; without a day type, the type of today's timetable (on 24
+and 25 December the weekend one, as the vehicles run it). Delays
 come as whole seconds and times as "HH:MM:SS", and every value says whether there was
 enough data and how many arrivals it is based on; the line statistics, the ranking and the
 heat map also say from how many trips and days. A wrong request gets a short code such
@@ -185,7 +184,7 @@ marked inactive instead of deleted, so the history is kept. Try it against the
 real database with `docker compose up -d`, then `./mvnw verify -Pit`.
 
 ### Automated tests
-`./mvnw test` runs 289 tests in a few seconds, without a database or internet
+`./mvnw test` runs 301 tests in a few seconds, without a database or internet
 access once the libraries are downloaded. They also check that the Bulgarian and the
 English texts of the page have the same entries, that every code the API can return
 has a translation, that every file the page loads is part of the program, each library

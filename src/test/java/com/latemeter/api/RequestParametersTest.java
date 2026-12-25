@@ -51,10 +51,10 @@ class RequestParametersTest {
 
 	@Test
 	void dayTypeIsTheTypeOfTodayByDefaultAndCaseIsIgnored() {
-		assertEquals(DayType.WEEKDAY, RequestParameters.dayType(null, TODAY));
-		assertEquals(DayType.WEEKEND, RequestParameters.dayType(null, LocalDate.of(2026, 12, 19)));
-		assertEquals(DayType.WEEKEND, RequestParameters.dayType("weekend", TODAY));
-		assertError(ErrorCode.INVALID_PARAMETER, "dayType", () -> RequestParameters.dayType("HOLIDAY", TODAY));
+		assertEquals(DayType.WEEKDAY, RequestParameters.dayType(null, DayType.WEEKDAY));
+		assertEquals(DayType.WEEKEND, RequestParameters.dayType(" ", DayType.WEEKEND));
+		assertEquals(DayType.WEEKEND, RequestParameters.dayType("weekend", DayType.WEEKDAY));
+		assertError(ErrorCode.INVALID_PARAMETER, "dayType", () -> RequestParameters.dayType("HOLIDAY", DayType.WEEKDAY));
 	}
 
 	@Test

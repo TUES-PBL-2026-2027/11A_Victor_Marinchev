@@ -47,6 +47,7 @@ class ScheduleImportServiceTest {
 	private final InMemoryStopRepository stops = new InMemoryStopRepository(db);
 	private final InMemoryTripRepository trips = new InMemoryTripRepository(db);
 	private final InMemoryStopTimeRepository stopTimes = new InMemoryStopTimeRepository(db);
+	private final ServiceCalendar calendar = new ServiceCalendar();
 
 	@Test
 	void importsOnlyTrackedLinesAndTheirStops() {
@@ -162,6 +163,38 @@ class ScheduleImportServiceTest {
 		// The other rules stay: no one-day service, nothing outside the days.
 		assertTrue(trips.findByGtfsTripId("604-ONE-DAY").isEmpty());
 		assertTrue(trips.findByGtfsTripId("604-SPRING").isEmpty());
+	}
+
+	@Test
+	void dayTypeOfADateComesFromTheServicesThatRunOnIt() {
+		importOn(TODAY, GtfsZip.small());
+
+		// Friday 25 December runs the weekend service, as Christmas does in the real timetable.
+		assertEquals(DayType.WEEKEND, calendar.dayTypeOf(LocalDate.of(2026, 12, 25)));
+		assertEquals(DayType.WEEKDAY, calendar.dayTypeOf(LocalDate.of(2026, 12, 23)));
+		assertEquals(DayType.WEEKEND, calendar.dayTypeOf(LocalDate.of(2026, 12, 19)));
+		// Thursday 24 December: no imported service runs, so the day of the week decides.
+		assertEquals(DayType.WEEKDAY, calendar.dayTypeOf(LocalDate.of(2026, 12, 24)));
+	}
+
+	@Test
+	void specialServiceThatIsNotImportedDoesNotChangeTheDayType() {
+		// Three dates, two of them a weekend: a weekend service, but too short to be imported.
+		importOn(TODAY, GtfsZip.small().replace("calendar_dates.txt", "ONE,20261218,1",
+				"ONE,20261228,1\nONE,20270102,1\nONE,20270103,1"));
+
+		assertTrue(trips.findByGtfsTripId("604-ONE-DAY").isEmpty());
+		assertEquals(DayType.WEEKDAY, calendar.dayTypeOf(LocalDate.of(2026, 12, 28)));
+	}
+
+	@Test
+	void failedImportKeepsTheDayTypesOfTheLastGoodOne() {
+		importOn(TODAY, GtfsZip.small());
+
+		assertThrows(InvalidScheduleException.class,
+				() -> importOn(TODAY, GtfsZip.small().withFile("calendar.txt", "service_id,monday\n")));
+
+		assertEquals(DayType.WEEKEND, calendar.dayTypeOf(LocalDate.of(2026, 12, 25)));
 	}
 
 	@Test
@@ -302,7 +335,7 @@ class ScheduleImportServiceTest {
 
 	private ImportReport importWith(ScheduleSelector selector, Path zip) {
 		return new ScheduleImportService(GtfsZip.sourceOf(zip), selector, new InMemoryRouteRepository(db), stops,
-				trips, stopTimes, TransactionOperations.withoutTransaction()).importSchedule();
+				trips, stopTimes, TransactionOperations.withoutTransaction(), calendar).importSchedule();
 	}
 
 	private Trip trip(String gtfsTripId) {

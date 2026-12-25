@@ -3,6 +3,7 @@ package com.latemeter.api;
 import static com.latemeter.api.ApiTesting.assertError;
 import static com.latemeter.api.ApiTesting.noonOn;
 import static com.latemeter.service.AnalysisFixture.BUS_604;
+import static com.latemeter.service.AnalysisFixture.FRI;
 import static com.latemeter.service.AnalysisFixture.MON;
 import static com.latemeter.service.AnalysisFixture.SUN;
 import static com.latemeter.service.AnalysisFixture.TRAM_5;
@@ -15,6 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,12 +30,14 @@ import com.latemeter.service.AnalysisFixture;
 import com.latemeter.service.DelayStatisticsService;
 import com.latemeter.service.EstimateStatus;
 import com.latemeter.service.SegmentDelayService;
+import com.latemeter.service.ServiceCalendar;
 import com.latemeter.service.TrackedLines;
 import com.latemeter.service.estimation.MedianDelayEstimator;
 
 class LineControllerTest {
 
 	private final AnalysisFixture f = new AnalysisFixture();
+	private final ServiceCalendar calendar = new ServiceCalendar();
 	private final TrackedLines tracked = new TrackedLines(List.of(TRAM_5, TROLLEYBUS_5, BUS_604));
 
 	/** Tram 5 at 08:05 on weekdays: +1, +2, +4 min; at 09:05 only once. */
@@ -54,7 +59,7 @@ class LineControllerTest {
 		return new LineController(tracked,
 				new DelayStatisticsService(f.observations, f.trips, new MedianDelayEstimator()),
 				new SegmentDelayService(f.trips, f.stopTimes, f.stops, f.observations, new MedianDelayEstimator()),
-				clock);
+				calendar, clock);
 	}
 
 	@Test
@@ -177,6 +182,17 @@ class LineControllerTest {
 		assertEquals(SUN, dto.to());
 		// Tram 5 has only weekday trips.
 		assertEquals(List.of(), dto.directions());
+	}
+
+	@Test
+	void defaultDayTypeIsWeekendOnAHolidayThatRunsTheWeekendTimetable() {
+		// A Friday with the weekend service, as 25 December.
+		calendar.update(Map.of(FRI, Set.of(DayType.WEEKEND)));
+		LineController controller = controllerOn(FRI);
+
+		assertEquals(DayType.WEEKEND, controller.segments("TRAM", "5", null, null, null).dayType());
+		assertEquals(DayType.WEEKEND, controller.directions("TRAM", "5", null).dayType());
+		assertEquals(DayType.WEEKDAY, controllerOn(FRI.minusDays(1)).directions("TRAM", "5", null).dayType());
 	}
 
 	@Test

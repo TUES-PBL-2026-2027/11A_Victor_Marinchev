@@ -43,7 +43,7 @@
 		trip: null,
 		history: null,
 		historyError: null,
-		// Until the passenger chooses, the API decides (the type of today) and the page shows its answer.
+		// Until the passenger chooses, the API decides (the type of today's timetable) and the page shows its answer.
 		dayTypeChosen: false,
 		segments: null,
 		mapDirection: 0,

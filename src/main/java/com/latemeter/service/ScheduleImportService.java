@@ -31,10 +31,11 @@ public class ScheduleImportService {
 	private final TripRepository trips;
 	private final StopTimeRepository stopTimes;
 	private final TransactionOperations transaction;
+	private final ServiceCalendar calendar;
 
 	public ScheduleImportService(ScheduleSource source, ScheduleSelector selector, RouteRepository routes,
 			StopRepository stops, TripRepository trips, StopTimeRepository stopTimes,
-			TransactionOperations transaction) {
+			TransactionOperations transaction, ServiceCalendar calendar) {
 		this.source = source;
 		this.selector = selector;
 		this.routes = routes;
@@ -42,6 +43,7 @@ public class ScheduleImportService {
 		this.trips = trips;
 		this.stopTimes = stopTimes;
 		this.transaction = transaction;
+		this.calendar = calendar;
 	}
 
 	/** @throws InvalidScheduleException if the timetable cannot be used; nothing is changed then */
@@ -52,7 +54,10 @@ public class ScheduleImportService {
 		try (Schedule schedule = source.open()) {
 			selected = selector.select(schedule);
 		}
-		return transaction.execute(status -> store(selected));
+		ImportReport report = transaction.execute(status -> store(selected));
+		// Only after the commit: a failed import leaves the calendar of the last good one.
+		calendar.update(selected.dayTypesByDate());
+		return report;
 	}
 
 	private ImportReport store(SelectedSchedule selected) {
