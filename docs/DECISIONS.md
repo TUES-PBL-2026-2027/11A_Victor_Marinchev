@@ -826,3 +826,13 @@ Check on port 8081 in a temporary schema (dropped afterwards), demo mode with th
   1280 px the columns are as before; no page scroll, no script errors. Between 481 and 769 px (BG;
   EN up to about 690 px) the full table still scrolls inside its box, as before: it needs 688 px
   (BG) or 612 px (EN) of box at stop 1806.
+
+## 2026-12-25 – LF line endings for every text file
+- **`.gitattributes` starts with `* text=auto eol=lf`; only `*.cmd` stays CRLF.** Git stores
+  every text file with LF and checks it out with LF on Windows too, whatever `core.autocrlf`
+  says. Reason: with `core.autocrlf=true` four files had CRLF in the working copy, and the
+  Dockerfile, shell scripts and Kubernetes files of the next step are run on Linux, where a CR
+  breaks a script. `mvnw.cmd` keeps CRLF because cmd.exe needs it. Binary files (PDF, ZIP) are
+  recognised by `text=auto`; `*.pb` stays marked binary, as before. `git add --renormalize .`
+  changed no file in the repository: the index already had LF everywhere. Rejected: relying
+  on each developer's `core.autocrlf`, which differs between machines.
