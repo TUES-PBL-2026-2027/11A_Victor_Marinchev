@@ -1,0 +1,8 @@
+# Only what the image build needs is sent to Docker. Everything else stays out of the build context,
+# among others: .git, target/, .env (the database password), recordings/, collector.jar and other
+# JARs, docs/, src/test/, .vscode/, .idea/, .claude/, logs and temporary files.
+*
+!mvnw
+!pom.xml
+!.mvn/wrapper/maven-wrapper.properties
+!src/main/

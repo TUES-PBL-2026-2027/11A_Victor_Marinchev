@@ -1,21 +1,52 @@
+# LateMeter and its PostgreSQL, each in its own container, on their own network.
+#   docker compose up -d --build     everything; the page at http://localhost:8080
+#   docker compose up -d postgres    only the database, for ./mvnw spring-boot:run and the tests
+# The password comes from .env (copy .env.example). APP_PORT and POSTGRES_HOST_PORT change the
+# ports on this machine, e.g. for a second copy next to a running one.
 services:
   postgres:
+    # The official image from Docker Hub.
     image: postgres:17
-    container_name: latemeter-postgres
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-latemeter}
       POSTGRES_USER: ${POSTGRES_USER:-latemeter}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
       TZ: Europe/Sofia
     ports:
-      - "5432:5432"
+      # For ./mvnw spring-boot:run and the integration tests; the app container uses the network.
+      - "${POSTGRES_HOST_PORT:-5432}:5432"
     volumes:
+      # Never rename this volume: it holds the collected arrivals.
       - latemeter-data:/var/lib/postgresql/data
+    networks:
+      - backend
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
       retries: 10
+
+  app:
+    build: .
+    image: latemeter:local
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # The service name above, resolved by the network's DNS.
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-latemeter}
+      POSTGRES_USER: ${POSTGRES_USER:-latemeter}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
+      LATEMETER_COLLECTION_ENABLED: ${LATEMETER_COLLECTION_ENABLED:-true}
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    networks:
+      - backend
+    restart: unless-stopped
+
+networks:
+  backend:
 
 volumes:
   latemeter-data:

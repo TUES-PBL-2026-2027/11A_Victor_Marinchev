@@ -864,3 +864,34 @@ Check on port 8081 in a temporary schema (dropped afterwards), demo mode with th
 - **The database host is `POSTGRES_HOST` (default localhost) in the JDBC URL; the port stays 5432.**
   Rejected: a `POSTGRES_PORT` variable. Reason: Kubernetes sets `POSTGRES_PORT=tcp://10.x.x.x:5432` in
   every pod for a Service named `postgres`.
+
+## 2026-12-25 – Step 12: the Docker image and Docker Compose
+- **The Dockerfile has two stages from the official `eclipse-temurin:21` images: the JDK and the Maven
+  Wrapper build the JAR, only the JRE and the JAR go into the image.** The JAR is extracted in its
+  four layers (`-Djarmode=tools extract --layers`, checked with the 4.2.0 JAR): a code change replaces
+  only the last one, 389 kB, instead of the 28 MB of libraries. The dependencies are downloaded in a
+  layer of their own, rebuilt only when pom.xml changes. The image is 457 MB, 407 MB of it the JRE.
+  Rejected: a cache mount for `~/.m2` (lost in CI, where only layers are cached), and running the tests
+  in the image build (CI runs them before; the build stage has no `src/test`).
+- **The application runs as user `latemeter` (UID 10001); its files belong to root, read-only for it.**
+  A UID number in `USER`, so that Kubernetes can check `runAsNonRoot`. The image does not need `TZ`:
+  `main()` sets the zone. Recording in a container is not supported (the working directory is not
+  writable); it is not needed there.
+- **`.dockerignore` excludes everything (`*`) and lets in only `mvnw`, `pom.xml`, the wrapper's
+  properties and `src/main/`.** Rejected: a list of what to leave out. Reason: a new file (a 26 MB
+  collector JAR, a recording, a secret) would reach the build until someone remembers to list it.
+- **`HEALTHCHECK` asks the readiness probe with curl** (present in the Temurin image), so
+  `docker compose ps` shows "healthy" only after the import. Kubernetes ignores it and uses its probes.
+- **`-XX:MaxRAMPercentage=75` in the ENTRYPOINT.** Without it the heap is a quarter of the container's
+  limit. The application used about 460 MB in the container.
+- **compose.yaml: `postgres` (official `postgres:17`) and `app` on the network `backend`; the app
+  finds the database by the service name (`POSTGRES_HOST: postgres`) and starts after its healthcheck.**
+  The volume keeps its name `latemeter-data`: the collected data is in `latemeter_latemeter-data`.
+  `container_name` is removed and the host ports are `APP_PORT` and `POSTGRES_HOST_PORT`, so that a
+  second copy runs with `-p latemeter-check` and other ports. The next `docker compose up` on the
+  default project recreates the database container under the name `latemeter-postgres-1`, with the
+  same volume. Rejected: two networks (frontend and backend), which add nothing while the database
+  port is published for the tests. `DeploymentFilesTest` checks the volume, the password from `.env`,
+  the network, the user and the `.dockerignore` rules.
+- **Until the demo recording stops (27 December), only `docker compose up -d postgres`:** the
+  recording collector holds port 8080.

@@ -135,5 +135,5 @@ kubernetes.io/docs, docs.docker.com, docs.github.com/actions.
   No session details – the code history is in Git.
 
 ## Progress
-Steps 1–11 done (9: demo data after the recording). Now 12 – ВОТ: settings done; next Docker files, CI
+Steps 1–11 done (9: demo data after the recording). Now 12 – ВОТ: settings, Docker done; next CI
 with GHCR, Kubernetes after 27.12. Then 13 – final review, defence. Details: docs/STATUS.md

@@ -11,7 +11,7 @@ import com.latemeter.data.repository.RepositoryContract;
 
 /**
  * Needs the PostgreSQL from compose.yaml, so it runs only with the it profile:
- * {@code docker compose up -d}, then {@code ./mvnw verify -Pit}. CI and
+ * {@code docker compose up -d postgres}, then {@code ./mvnw verify -Pit}. CI and
  * {@code ./mvnw test} do not run it.
  */
 class JdbcRepositoriesIT extends RepositoryContract {

@@ -52,7 +52,7 @@ public final class PostgresTestSchema {
 		}
 		catch (RuntimeException e) {
 			throw new IllegalStateException(
-					"Cannot connect to PostgreSQL on localhost:5432. Start the database with: docker compose up -d", e);
+					"Cannot connect to PostgreSQL on localhost:5432. Start the database with: docker compose up -d postgres", e);
 		}
 		return dataSource;
 	}

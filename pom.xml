@@ -71,7 +71,7 @@
 	<profiles>
 		<!--
 			Integration tests (*IT.java) against the local PostgreSQL from compose.yaml:
-			  docker compose up -d
+			  docker compose up -d postgres
 			  ./mvnw verify -Pit
 			Not run by "./mvnw test" or CI, which have no database.
 		-->

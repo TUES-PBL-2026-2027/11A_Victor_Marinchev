@@ -29,7 +29,7 @@ Requirements: Java 21 and Docker. Maven is not needed: the project uses the Mave
 
 ```sh
 cp .env.example .env          # then set POSTGRES_PASSWORD in .env
-docker compose up -d          # PostgreSQL 17
+docker compose up -d postgres # PostgreSQL 17 only
 ./mvnw spring-boot:run
 ```
 
@@ -44,6 +44,30 @@ The database is found by `POSTGRES_HOST` (default `localhost`), `POSTGRES_DB`, `
 can run while one collects. `/actuator/health/liveness` and `/actuator/health/readiness` say whether it
 is alive and ready; it is ready after the import at startup.
 
+## Running in Docker
+
+The database and the application run in separate containers. The database is the official
+`postgres:17` image. The application's image is built by the `Dockerfile` in two stages: the JDK and
+the Maven Wrapper build the JAR, and only the JRE and the JAR, in layers, go into the image, which runs
+as the user `latemeter`, not root. `.dockerignore` lets only `pom.xml`, the wrapper and `src/main`
+into the build, so `.git`, `.env`, `target/` and the recordings never reach the image.
+
+```sh
+cp .env.example .env          # then set POSTGRES_PASSWORD in .env
+docker compose up -d --build  # PostgreSQL and LateMeter on their own network
+docker compose ps             # wait until the app is "healthy": after the import, about 20 s
+```
+
+Open http://localhost:8080. The application finds the database by its service name, `postgres`, on
+the network `backend`. The data is in the volume `latemeter-data` and stays after
+`docker compose down`; only `docker compose down -v` deletes it. `APP_PORT` and `POSTGRES_HOST_PORT` in
+`.env` change the ports on this machine, for example for a second copy:
+`docker compose -p latemeter-check up -d` with other ports has its own containers, network and volume.
+
+Until 27 December 2026 the recording for the demo runs as a separate `java -jar` collector on port
+8080, so until it stops, start only the database with `docker compose up -d postgres`, not the whole
+stack.
+
 ## Demo mode
 
 The demo needs no internet, only the database. It imports a recorded timetable, replays
@@ -52,7 +76,7 @@ recorded day as "today". It imports the services that ran on the recorded days, 
 the next 30 days, so that the trips of the first recorded days are known:
 
 ```sh
-docker compose up -d
+docker compose up -d postgres
 ./mvnw package
 java -jar target/latemeter-0.0.1-SNAPSHOT.jar --spring.profiles.active=demo
 ```
@@ -128,6 +152,7 @@ are codes, not sentences: `404 UNKNOWN_LINE`, `404 UNKNOWN_STOP`, `404 UNKNOWN_P
 
 ```sh
 ./mvnw test                   # unit tests, no database (also run by GitHub Actions)
+docker compose up -d postgres
 ./mvnw verify -Pit            # also the integration tests against PostgreSQL
 ```
 

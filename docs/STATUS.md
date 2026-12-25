@@ -1,6 +1,6 @@
 # LateMeter – status
-Last updated: 2026-12-25, step 12 (containers, Kubernetes, CI/CD) begun: the settings for running
-several copies of the program
+Last updated: 2026-12-25, step 12 (containers, Kubernetes, CI/CD): the settings for running
+several copies of the program, and the program in Docker
 
 The program keeps the official timetable of nine lines up to date in its database.
 It also records when the vehicles of these lines reach their stops, and it can compute
@@ -125,6 +125,17 @@ else about the inside of the program is shown. Try it with
 `java -jar target/latemeter-0.0.1-SNAPSHOT.jar --server.port=8091 --latemeter.collection.enabled=false`:
 `http://localhost:8091/actuator/health/readiness` answers 503 for about 20 seconds, then `UP`.
 
+### The program in Docker
+`docker compose up -d --build` starts the whole program in two containers: the database (the
+official PostgreSQL 17 image) and the program itself, built from the project by its own image recipe.
+They talk over a network of their own, and the data stays in a volume when the containers are removed.
+The image holds only Java and the program, not the source code, the tools that built it or the
+password, and the program in it does not run as the administrator (root). After about 20 seconds,
+when the timetable is imported, `docker compose ps` shows the program as healthy. Tried on 25
+December as a separate copy on ports 8090 and 5433, next to the running collector: it imported the
+timetable and served the page and the API. Until the recording for the demo stops on 27 December,
+port 8080 is taken, so only the database is started with `docker compose up -d postgres`.
+
 ### Recording data for the demo
 Started with `--latemeter.record.enabled=true`, the program records the arrivals as usual and
 also saves the positions of the vehicles of the nine lines, from the same download, together
@@ -165,7 +176,7 @@ reaches them.
 ### Database that sets itself up
 PostgreSQL runs in Docker, and the application creates its five tables by itself
 the first time it starts: four for the timetable and one for the history of
-arrivals. Try it with `docker compose up -d`, then `./mvnw spring-boot:run`. The
+arrivals. Try it with `docker compose up -d postgres`, then `./mvnw spring-boot:run`. The
 timetable tables are filled at startup, and the arrivals while the program runs.
 
 ### Importing the official timetable
@@ -193,10 +204,10 @@ delay does not distort the median. Try it with `./mvnw test`.
 The program can save and read lines, stops, trips, scheduled times and arrivals.
 The same arrival is never stored twice, and trips that leave the timetable are
 marked inactive instead of deleted, so the history is kept. Try it against the
-real database with `docker compose up -d`, then `./mvnw verify -Pit`.
+real database with `docker compose up -d postgres`, then `./mvnw verify -Pit`.
 
 ### Automated tests
-`./mvnw test` runs 318 tests in a few seconds, without a database or internet
+`./mvnw test` runs 322 tests in a few seconds, without a database or internet
 access once the libraries are downloaded. They also check that the Bulgarian and the
 English texts of the page have the same entries, that every code the API can return
 has a translation, that every file the page loads is part of the program, each library
@@ -212,6 +223,5 @@ integration tests run only locally, to keep CI fast and simple.
 
 ## Not yet implemented
 - The demo recording inside the program: several recorded days, chosen when the recording ends (step 9)
-- The program as a Docker image with Docker Compose, on Kubernetes, and built, tested and deployed
-  automatically by GitHub Actions (step 12)
+- The program on Kubernetes, and built, tested and deployed automatically by GitHub Actions (step 12)
 - Final review and preparation for the defence (step 13)
