@@ -14,8 +14,6 @@ import com.latemeter.service.estimation.DelayEstimator;
 /** Use case 4: the tracked lines from the most to the least punctual in a period. */
 public class LineRankingService {
 
-	static final int MINIMUM_OBSERVATIONS = 3;
-
 	private final List<LineKey> trackedLines;
 	private final ArrivalObservationRepository observations;
 	private final DelayEstimator estimator;
@@ -36,7 +34,7 @@ public class LineRankingService {
 		List<RankedLine> ranked = new ArrayList<>();
 		for (LineKey line : trackedLines) {
 			List<ArrivalObservation> found = observations.findByLine(line, period.from(), period.to());
-			ranked.add(new RankedLine(line, DelayEstimate.of(absoluteDelays(found), MINIMUM_OBSERVATIONS, estimator),
+			ranked.add(new RankedLine(line, DelayEstimate.of(absoluteDelays(found), estimator),
 					Coverage.of(found)));
 		}
 		// List.sort is stable, which keeps ties in the configured order. A null delay is NOT_ENOUGH_DATA.

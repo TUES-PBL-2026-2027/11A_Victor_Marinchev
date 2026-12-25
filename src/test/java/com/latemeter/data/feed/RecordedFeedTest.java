@@ -18,6 +18,12 @@ import java.util.zip.GZIPOutputStream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.slf4j.LoggerFactory;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 
 import com.latemeter.model.ServiceTime;
 import com.latemeter.model.VehicleSnapshot;
@@ -64,6 +70,30 @@ class RecordedFeedTest {
 		assertEquals("S2", feed.fetch().get(0).stopId());
 		assertFalse(feed.hasNext());
 		killed.close();
+	}
+
+	@Test
+	void aFileThatWasNeverClosedIsReportedOnceThoughTheDemoReadsItThreeTimes() {
+		SnapshotRecorder killed = new SnapshotRecorder(folder);
+		write(killed, MONDAY, "10:00:00", "S1");
+		Logger logger = (Logger) LoggerFactory.getLogger(RecordingReader.class);
+		ListAppender<ILoggingEvent> logged = new ListAppender<>();
+		logged.start();
+		logger.addAppender(logged);
+		try {
+			RecordedFeed feed = feed();
+
+			feed.firstDownloadAt();
+			feed.lastDownloadAt();
+			feed.fetch();
+
+			assertEquals(1, logged.list.stream().filter(event -> event.getLevel() == Level.WARN).count());
+			assertTrue(logged.list.get(0).getFormattedMessage().contains("was not closed properly"));
+		}
+		finally {
+			logger.detachAppender(logged);
+			killed.close();
+		}
 	}
 
 	@Test

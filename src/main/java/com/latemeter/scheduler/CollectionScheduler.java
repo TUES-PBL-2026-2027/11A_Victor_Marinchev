@@ -12,9 +12,9 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import com.latemeter.data.feed.RealtimeFeedException;
 import com.latemeter.service.ArrivalCollector;
 import com.latemeter.service.CollectionReport;
+import com.latemeter.service.FeedUnavailableException;
 
 /**
  * Runs the collection all the time and writes a short summary in the log every few minutes.
@@ -51,7 +51,7 @@ public class CollectionScheduler {
 		try {
 			add(collector.collect());
 		}
-		catch (RealtimeFeedException e) {
+		catch (FeedUnavailableException e) {
 			// No stack trace: during an outage this repeats every few seconds.
 			failures++;
 			log.warn("{}: {}", e.getMessage(), String.valueOf(e.getCause()));

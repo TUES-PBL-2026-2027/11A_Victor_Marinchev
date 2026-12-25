@@ -7,6 +7,8 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.GZIPInputStream;
 
 import org.slf4j.Logger;
@@ -22,6 +24,9 @@ public final class RecordingReader {
 	private static final Logger log = LoggerFactory.getLogger(RecordingReader.class);
 
 	private final JsonMapper json = JsonMapper.builder().build();
+
+	/** The demo reads a file more than once (first and last download, replay); one warning is enough. */
+	private final Set<String> reportedUnclosed = ConcurrentHashMap.newKeySet();
 
 	/**
 	 * A file that was never closed (killed process, empty battery, or still being written) is read
@@ -53,14 +58,16 @@ public final class RecordingReader {
 	 * Bytes, not a Reader: a Reader asks for more data before it returns a line, and the
 	 * missing end of an unclosed gzip file would then throw away the lines already read.
 	 */
-	private static String text(Resource file) {
+	private String text(Resource file) {
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		try (InputStream in = file.getInputStream()) {
 			try (InputStream gzip = new GZIPInputStream(in)) {
 				gzip.transferTo(bytes);
 			}
 			catch (EOFException e) {
-				log.warn("{} was not closed properly; {} bytes of it were read", file.getFilename(), bytes.size());
+				if (reportedUnclosed.add(file.getDescription())) {
+					log.warn("{} was not closed properly; {} bytes of it were read", file.getFilename(), bytes.size());
+				}
 			}
 		}
 		catch (IOException e) {

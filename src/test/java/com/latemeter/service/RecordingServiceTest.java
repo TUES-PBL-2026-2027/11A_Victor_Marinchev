@@ -1,7 +1,6 @@
 package com.latemeter.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -107,7 +106,6 @@ class RecordingServiceTest {
 
 		assertEquals(0, service.record(List.of(RecordingFixture.bus604())));
 
-		assertFalse(service.hasTimetable());
 		assertEquals(List.of(), Recordings.files(recordings(), ""));
 	}
 

@@ -19,9 +19,6 @@ import com.latemeter.service.estimation.DelayEstimator;
 /** Use case 2: the typical delay of a line by scheduled hour, separately for weekdays and weekends. */
 public class DelayStatisticsService {
 
-	/** As in use cases 3 and 4: a median of one or two delays is misleading. */
-	static final int MINIMUM_OBSERVATIONS = 3;
-
 	private static final int HOURS = 24;
 
 	private final ArrivalObservationRepository observations;
@@ -58,7 +55,7 @@ public class DelayStatisticsService {
 
 	private HourlyDelay hourly(int hour, List<ArrivalObservation> inHour) {
 		List<Duration> delays = inHour.stream().map(ArrivalObservation::delay).toList();
-		return new HourlyDelay(hour, DelayEstimate.of(delays, MINIMUM_OBSERVATIONS, estimator), Coverage.of(inHour));
+		return new HourlyDelay(hour, DelayEstimate.of(delays, estimator), Coverage.of(inHour));
 	}
 
 	private Map<Integer, DayType> dayTypesOfTrips(List<ArrivalObservation> found) {

@@ -3,7 +3,6 @@ package com.latemeter.data.repository.inmemory;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -29,14 +28,6 @@ public final class InMemoryStopRepository implements StopRepository {
 		Stop saved = new Stop(id, stop.gtfsStopId(), stop.code(), stop.name(), stop.latitude(), stop.longitude());
 		db.stops.put(id, saved);
 		return saved;
-	}
-
-	@Override
-	public List<Stop> findByCode(String code) {
-		// Matches ORDER BY id: keys only grow, and LinkedHashMap keeps insertion order.
-		return db.stops.values().stream()
-				.filter(s -> Objects.equals(s.code(), code))
-				.toList();
 	}
 
 	@Override

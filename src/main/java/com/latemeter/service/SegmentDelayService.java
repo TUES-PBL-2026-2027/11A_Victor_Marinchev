@@ -36,9 +36,6 @@ import com.latemeter.service.estimation.DelayEstimator;
  */
 public class SegmentDelayService {
 
-	/** As in the other use cases: a median of one or two values is misleading. */
-	static final int MINIMUM_OBSERVATIONS = 3;
-
 	private static final int HOURS = 24;
 
 	private final TripRepository trips;
@@ -258,7 +255,7 @@ public class SegmentDelayService {
 
 	private HourlyDelay hourly(int hour, List<Added> inHour) {
 		List<Duration> delays = inHour.stream().map(Added::delay).toList();
-		return new HourlyDelay(hour, DelayEstimate.of(delays, MINIMUM_OBSERVATIONS, estimator),
+		return new HourlyDelay(hour, DelayEstimate.of(delays, estimator),
 				Coverage.of(inHour.stream().map(Added::arrival).toList()));
 	}
 }

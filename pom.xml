@@ -45,7 +45,8 @@
 			<version>${gtfs-realtime-bindings.version}</version>
 		</dependency>
 
-		<!-- Only JUnit 5: tests use in-memory repositories instead of mocks or a database. -->
+		<!-- Only JUnit (Jupiter 6, the version managed by Spring Boot): tests use in-memory repositories
+		     instead of mocks or a database. -->
 		<dependency>
 			<groupId>org.junit.jupiter</groupId>
 			<artifactId>junit-jupiter</artifactId>

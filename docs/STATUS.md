@@ -1,6 +1,6 @@
 # LateMeter – status
 Last updated: 2026-12-25, after the review before the deployment step: the default day type
-comes from the timetable that runs today
+comes from the timetable that runs today, and a clean-up (an unknown address of the API gets a code)
 
 The program keeps the official timetable of nine lines up to date in its database.
 It also records when the vehicles of these lines reach their stops, and it can compute
@@ -56,7 +56,7 @@ and 25 December the weekend one, as the vehicles run it). Delays
 come as whole seconds and times as "HH:MM:SS", and every value says whether there was
 enough data and how many arrivals it is based on; the line statistics, the ranking and the
 heat map also say from how many trips and days. A wrong request gets a short code such
-as UNKNOWN_STOP, which the page translates. Try it with
+as UNKNOWN_STOP, or UNKNOWN_PATH for an address the API does not have, which the page translates. Try it with
 `./mvnw spring-boot:run`, then open `http://localhost:8080/api/ranking` in a browser.
 For 19 December, the API gives the same numbers as the check after step 6.
 
@@ -184,7 +184,7 @@ marked inactive instead of deleted, so the history is kept. Try it against the
 real database with `docker compose up -d`, then `./mvnw verify -Pit`.
 
 ### Automated tests
-`./mvnw test` runs 301 tests in a few seconds, without a database or internet
+`./mvnw test` runs 308 tests in a few seconds, without a database or internet
 access once the libraries are downloaded. They also check that the Bulgarian and the
 English texts of the page have the same entries, that every code the API can return
 has a translation, that every file the page loads is part of the program, each library

@@ -90,10 +90,6 @@ public class RecordingService {
 		return Optional.of(timetable);
 	}
 
-	public boolean hasTimetable() {
-		return timetable != null;
-	}
-
 	private void saveTimetableQuietly() {
 		try {
 			saveTimetableIfDue().ifPresent(saved -> log.info("Timetable saved for the demo: {} ({} tracked lines)",

@@ -63,11 +63,6 @@ public final class SnapshotRecorder implements Closeable {
 		}
 	}
 
-	/** @return null before the first download */
-	public synchronized Path currentFile() {
-		return file;
-	}
-
 	@Override
 	public synchronized void close() {
 		closed = true;

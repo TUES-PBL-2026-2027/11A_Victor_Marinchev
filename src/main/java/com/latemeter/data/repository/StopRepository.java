@@ -14,9 +14,6 @@ public interface StopRepository {
 	 */
 	Stop upsert(Stop stop);
 
-	/** A list, because the code shown at the stop is not unique in the schema. */
-	List<Stop> findByCode(String code);
-
 	/** Ordered by id; unknown ids are left out. */
 	List<Stop> findByIds(Set<Integer> ids);
 

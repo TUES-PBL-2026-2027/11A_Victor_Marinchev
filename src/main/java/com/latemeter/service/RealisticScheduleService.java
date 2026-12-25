@@ -33,8 +33,6 @@ import com.latemeter.service.estimation.DelayEstimator;
  */
 public class RealisticScheduleService {
 
-	static final int MINIMUM_OBSERVATIONS = 3;
-
 	private static final BinaryOperator<ArrivalObservation> EARLIER = BinaryOperator
 			.minBy(Comparator.comparing(ArrivalObservation::actualArrival));
 
@@ -139,8 +137,7 @@ public class RealisticScheduleService {
 	}
 
 	private static DelayEstimate estimate(List<ArrivalObservation> days, DelayEstimator estimator) {
-		return DelayEstimate.allowingFew(days.stream().map(ArrivalObservation::delay).toList(), MINIMUM_OBSERVATIONS,
-				estimator);
+		return DelayEstimate.allowingFew(days.stream().map(ArrivalObservation::delay).toList(), estimator);
 	}
 
 	/** The stop and the day type are the same for every key here. */

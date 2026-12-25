@@ -187,8 +187,7 @@ public abstract class RepositoryContract {
 		Stop second = repos.stops().upsert(new Stop(null, "S1", "0001", "НДК 2", 42.684513, 23.318612));
 
 		assertEquals(first.id(), second.id());
-		assertEquals(List.of(second), repos.stops().findByCode("0001"));
-		assertEquals(List.of(), repos.stops().findByCode("9999"));
+		assertEquals(List.of(second), repos.stops().findByIds(Set.of(first.id())));
 
 		Route route = repos.routes().upsert(new Route(null, "TM5", "5", VehicleType.TRAM));
 		assertEquals(route.id(), repos.routes().upsert(new Route(null, "TM5", "5", VehicleType.TRAM)).id());

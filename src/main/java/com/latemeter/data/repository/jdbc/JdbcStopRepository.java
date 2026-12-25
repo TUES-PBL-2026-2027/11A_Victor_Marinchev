@@ -43,19 +43,6 @@ public class JdbcStopRepository implements StopRepository {
 	}
 
 	@Override
-	public List<Stop> findByCode(String code) {
-		return jdbc.sql("""
-				SELECT id, gtfs_stop_id, code, name, latitude, longitude
-				FROM stops
-				WHERE code = :code
-				ORDER BY id
-				""")
-				.param("code", code)
-				.query(JdbcStopRepository::mapStop)
-				.list();
-	}
-
-	@Override
 	public List<Stop> findByIds(Set<Integer> ids) {
 		return jdbc.sql("""
 				SELECT id, gtfs_stop_id, code, name, latitude, longitude

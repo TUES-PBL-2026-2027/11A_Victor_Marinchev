@@ -781,3 +781,21 @@ Check on port 8081 in a temporary schema (dropped afterwards), demo mode with th
   the recorded days (a test with a recording that ends on Friday 25 December).
 - **Only the imported services count.** A special timetable with fewer than 5 dates is not imported
   and does not change the day type of its dates.
+
+## 2026-12-25 – Clean-up after the review before the deployment step
+- **The scheduler catches only a service exception.** `ArrivalCollector` turns the data layer's
+  `RealtimeFeedException` into `FeedUnavailableException` (service), with the same message and
+  cause, so `CollectionScheduler` imports nothing from data. Reason: a layer only uses the one
+  below it.
+- **The minimum of 3 observations is one constant, `DelayEstimate.MINIMUM_OBSERVATIONS`.** It was
+  repeated in the four analysis services. The agreed rule is the same for all use cases, so it
+  lives where the estimate is made.
+- **An unknown path under `/api/` is `404 UNKNOWN_PATH`, our JSON as every other API error.** Spring
+  sends such a path to the static files, which throw `NoResourceFoundException`; the handler answers
+  it with our code only under `/api/`, and leaves Spring's 404 for a missing file of the page.
+  Rejected: a catch-all `/api/**` controller method, which would also answer a wrong HTTP method of a
+  known path with 404 instead of 405.
+- **Removed code that only tests used:** `StopRepository.findByCode` (the tests use `findByIds` or the
+  stop search), `RecordingService.hasTimetable()` and `SnapshotRecorder.currentFile()`.
+- **An unclosed recording file is reported once.** The demo reads the last file three times (first
+  and last download, replay), and the same warning came three times.

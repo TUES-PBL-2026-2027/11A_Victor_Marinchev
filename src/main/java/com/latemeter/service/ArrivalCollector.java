@@ -30,10 +30,17 @@ public class ArrivalCollector {
 		this.recording = recording;
 	}
 
-	/** @throws RealtimeFeedException if the download fails; the next round continues from the same state */
+	/** @throws FeedUnavailableException if the download fails; the next round continues from the same state */
 	public CollectionReport collect() {
 		// One download for both the collection and the recording.
-		List<VehicleSnapshot> network = feed.fetch();
+		List<VehicleSnapshot> network;
+		try {
+			network = feed.fetch();
+		}
+		catch (RealtimeFeedException e) {
+			// The message and its cause, as the scheduler logs them; the wrapper adds nothing.
+			throw new FeedUnavailableException(e.getMessage(), e.getCause());
+		}
 		Detection detection = detector.detect(network);
 		int recorded = 0;
 		for (ArrivalObservation arrival : detection.arrivals()) {

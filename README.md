@@ -107,15 +107,16 @@ The reasons behind these and other decisions are in [docs/DECISIONS.md](docs/DEC
 | `GET /api/lines/{type}/{number}/segments` | heat map: one or two directions, each with its stops (with coordinates) and, for every pair of neighbouring stops, the median added delay for each hour 0–23; a segment across a stop with no arrival in the period, between two that have some, names it in `viaStopId` (otherwise `null`); `dayType` as above |
 | `GET /api/lines/{type}/{number}/directions` | the same directions with their stops in route order, without delays, for choosing a stop; only `dayType` |
 
-Every other request also takes `from` and `to` (e.g. `2026-12-21`); without them the last 28 days
-are used, and without `dayType` the type of today's timetable: weekend when weekend trips run today,
-as on 24 and 25 December, otherwise by the day of the week. Delays are whole seconds, times are
+The statistics, the timetable, the history, the ranking and the heat map also take `from` and `to`
+(e.g. `2026-12-21`); `/directions` takes only `dayType`. Without dates the last 28 days are used,
+and without `dayType` the type of today's timetable: weekend when weekend trips run today, as on
+24 and 25 December, otherwise by the day of the week. Delays are whole seconds, times are
 `HH:MM:SS`. An estimate needs at least 3 arrivals, otherwise it is `NOT_ENOUGH_DATA`; only a
 trip of the realistic timetable (and its history) gives a value from 1–2 days, as `FEW_DATA`.
 The statistics, the ranking and the heat map also give `trips` (a trip on one service date) and
 `days`, because one trip is observed at many stops. Errors
-are codes, not sentences: `404 UNKNOWN_LINE`, `404 UNKNOWN_STOP`, `400 INVALID_PARAMETER`,
-`400 INVALID_PERIOD`.
+are codes, not sentences: `404 UNKNOWN_LINE`, `404 UNKNOWN_STOP`, `404 UNKNOWN_PATH` (a path under
+`/api/` that does not exist), `400 INVALID_PARAMETER`, `400 INVALID_PERIOD`.
 
 ## Tests
 

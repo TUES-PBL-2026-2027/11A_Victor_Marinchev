@@ -56,7 +56,7 @@ class ScheduleImportServiceTest {
 		assertEquals(new ImportReport(2, 3, 2, 6, 0, List.of(TRAM_20), List.of(), List.of()), report);
 		assertTrue(trip("604-WEEKDAY").active());
 		assertTrue(trips.findByGtfsTripId("1-WEEKDAY").isEmpty());
-		assertEquals(List.of(), stops.findByCode("0003"));
+		assertEquals(List.of(), stopsWithCode("0003"));
 	}
 
 	@Test
@@ -215,7 +215,7 @@ class ScheduleImportServiceTest {
 	void repeatedImportUpdatesInsteadOfDuplicating() {
 		importOn(TODAY, GtfsZip.small());
 		int tripId = trip("604-WEEKDAY").id();
-		Stop stop = stops.findByCode("0001").get(0);
+		Stop stop = stopsWithCode("0001").get(0);
 
 		ImportReport report = importOn(TODAY, GtfsZip.small()
 				.replace("trips.txt", "604-WEEKDAY,A91,WD,ГАРА ИСКЪР", "604-WEEKDAY,A91,WD,ДРУЖБА")
@@ -224,8 +224,8 @@ class ScheduleImportServiceTest {
 		assertEquals(new ImportReport(2, 3, 2, 6, 0, List.of(TRAM_20), List.of(), List.of()), report);
 		assertEquals(tripId, trip("604-WEEKDAY").id());
 		assertEquals("ДРУЖБА", trip("604-WEEKDAY").headsign());
-		assertEquals(List.of(stop.id()), stops.findByCode("0001").stream().map(Stop::id).toList());
-		assertEquals("НДК 2", stops.findByCode("0001").get(0).name());
+		assertEquals(List.of(stop.id()), stopsWithCode("0001").stream().map(Stop::id).toList());
+		assertEquals("НДК 2", stopsWithCode("0001").get(0).name());
 		assertEquals(2, stopTimes.findActiveByStop(stop.id(), DayType.WEEKDAY).size());
 	}
 
@@ -275,7 +275,7 @@ class ScheduleImportServiceTest {
 		importOn(TODAY, GtfsZip.small());
 
 		assertEquals("Бул. \"Хр. Ботев\", център", trip("6-NIGHT").headsign());
-		assertEquals("Автостанция \"Юг\", сектор 1", stops.findByCode("0002").get(0).name());
+		assertEquals("Автостанция \"Юг\", сектор 1", stopsWithCode("0002").get(0).name());
 	}
 
 	@Test
@@ -336,6 +336,11 @@ class ScheduleImportServiceTest {
 	private ImportReport importWith(ScheduleSelector selector, Path zip) {
 		return new ScheduleImportService(GtfsZip.sourceOf(zip), selector, new InMemoryRouteRepository(db), stops,
 				trips, stopTimes, TransactionOperations.withoutTransaction(), calendar).importSchedule();
+	}
+
+	/** Through the stop search of the page: the import keeps only stops of active trips. */
+	private List<Stop> stopsWithCode(String code) {
+		return stops.searchActive(code, 20).stream().filter(stop -> code.equals(stop.code())).toList();
 	}
 
 	private Trip trip(String gtfsTripId) {

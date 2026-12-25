@@ -2,6 +2,7 @@ package com.latemeter.service;
 
 import static com.latemeter.service.CollectionFixture.heading;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.latemeter.data.feed.GtfsZip;
 import com.latemeter.data.feed.RealtimeFeed;
+import com.latemeter.data.feed.RealtimeFeedException;
 import com.latemeter.data.feed.Recordings;
 import com.latemeter.data.feed.SnapshotRecorder;
 import com.latemeter.model.ArrivalObservation;
@@ -52,6 +54,20 @@ class ArrivalCollectorTest {
 
 		assertEquals(new CollectionReport(1, 0, 1, Set.of(), 0), report);
 		assertEquals(before, fixture.stored());
+	}
+
+	@Test
+	void failedDownloadIsReportedAsAServiceExceptionWithTheSameMessageAndCause() {
+		IOException timeout = new IOException("timeout");
+		ArrivalCollector collector = new ArrivalCollector(() -> {
+			throw new RealtimeFeedException("No connection", timeout);
+		}, fixture.detector, fixture.observations);
+
+		FeedUnavailableException e = assertThrows(FeedUnavailableException.class, collector::collect);
+
+		assertEquals("No connection", e.getMessage());
+		assertSame(timeout, e.getCause());
+		assertEquals(List.of(), fixture.stored());
 	}
 
 	@Test

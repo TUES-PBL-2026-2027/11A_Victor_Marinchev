@@ -86,11 +86,11 @@ in pom.xml (or the library's source code), not memory or old examples.
   window = the recorded days (from the day before the first), not today + 7 (with a test). Demo
   data in the repo at most ~25 MB (several days), chosen after the recording.
 - API (step 7): query parameters are read as text by `RequestParameters`; blank = missing.
-  Wrong path → 404 UNKNOWN_LINE/UNKNOWN_STOP; wrong query → 400 INVALID_PARAMETER (with the
-  parameter's name) or INVALID_PERIOD. Defaults: 28 days up to today (Clock bean), at most
-  366; dayType of today's timetable (WEEKEND if a weekend service runs today, e.g. 24–25.12; by
-  the day of the week without any; demo: its last day; `ServiceCalendar`); mode median.
-  StopController chooses the estimator bean by mode.
+  Wrong path → 404 UNKNOWN_LINE/UNKNOWN_STOP (another path under /api/: UNKNOWN_PATH); wrong
+  query → 400 INVALID_PARAMETER (with the parameter's name) or INVALID_PERIOD. Defaults: 28 days
+  up to today (Clock bean), at most 366; dayType of today's timetable (WEEKEND if a weekend
+  service runs today, e.g. 24–25.12; by the day of the week without any; demo: its last day;
+  `ServiceCalendar`); mode median. StopController chooses the estimator bean by mode.
 - API format: delaySeconds whole seconds (half up), times "HH:MM:SS" as clock times
   (25:10 → 01:10:00); every answer repeats the period, day type and mode it used.
 - Trip history (step 10): `/api/stops/{id}/lines/{type}/{number}/history?time=HH:MM:SS` (clock
