@@ -1,6 +1,6 @@
 # LateMeter – status
-Last updated: 2026-12-28. Steps 1–12 are done; step 13, the final review and the defence, is under
-way. The newest change: `kubectl rollout history` names the commit of every deployment.
+Last updated: 2026-12-28. Steps 1–13 are done, step 13 being the final review and the preparation for
+the defence. The newest change: the script for the defence, `docs/DEFENCE.md`.
 
 The program keeps the official timetable of nine lines up to date in its database.
 It also records when the vehicles of these lines reach their stops, and it can compute
@@ -263,7 +263,9 @@ diagram, and the two design patterns, each with its problem, why it fits and whe
 code; then the web API, the deployment, the four limitations (the fourth: a stop without positions
 for more than a minute, such as НДК), and credits ЦГМ (CC BY 4.0), Chart.js (MIT), Leaflet
 (BSD-2-Clause) and OpenStreetMap. `docs/DECISIONS.md` lists every important decision with what was
-rejected and why.
+rejected and why. `docs/DEFENCE.md` is the plan for the defence: the live demo from a push to the
+new version on Kubernetes, the demo of the analyses, and short answers to the likely questions.
 
 ## Not yet implemented
-- Final review and preparation for the defence (step 13): the defence script.
+Nothing of the plan: steps 1–13 are done. Left for later, on purpose: a Kubernetes account with less
+power for the helper that deploys (see `docs/DEFENCE.md`, "What I would improve").

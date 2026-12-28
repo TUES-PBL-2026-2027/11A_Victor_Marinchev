@@ -1099,3 +1099,17 @@ Check with the README command (`--spring.profiles.active=demo --server.port=8081
   after the apply, which annotates after the rollout has begun and is lost on the next apply.
 - **`.github/actionlint.yaml` names the label `latemeter-k8s` of the self-hosted runner**, so actionlint
   checks the workflow without a false warning.
+
+## 2026-12-28 – Step 13: the defence script; RBAC for the runner deferred
+- **`docs/DEFENCE.md` is the script of the defence**, in English like the other documents: the checks
+  before it, the live demo of the deployment step by step, the demo of the analyses and short answers.
+  **The analyses are shown only with the demo profile** (the recorded week, the same on any day), and
+  the cluster only for the deployment: 29 December to 1 January run special timetables, which are not
+  measured, and the cluster has data only since 28 December. The settings are shown with `printenv`
+  of named variables, `describe` and `get secret` without `-o yaml`, so the password never appears.
+- **Deferred: a ServiceAccount with a Role only in the namespace `latemeter` for the runner.** The
+  runner runs as the user whose kubeconfig is the cluster's admin, and any job can read that user's
+  files, so a limited kubeconfig protects only with a separate Windows user for the runner. The
+  Namespace and the PV are cluster-scoped and would need a ClusterRole limited by `resourceNames` or a
+  one-time apply by an administrator. About 2–3 hours, and a broken deploy right before the defence
+  would cost more than it gains; it is under "What I would improve" in `DEFENCE.md`.

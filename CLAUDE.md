@@ -137,4 +137,4 @@ kubernetes.io/docs, docs.docker.com, docs.github.com/actions.
 
 ## Progress
 Steps 1–12 done (9: demo data 21–28.12 in the JAR, not in the image; 12: deployed from CI on 28.12).
-Step 13 in 7 parts, a commit each: 1 docs, 2 clean-ups, 3 refactors, 4 tests, 5 change-cause – done; next: 6 DEFENCE.md.
+Step 13 done (6 commits + a clean-clone check). Defence (docs/DEFENCE.md): analyses in the demo profile only, the cluster for ВОТ only.

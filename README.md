@@ -26,7 +26,8 @@ Built with Java 21, Spring Boot 4.2 (Web MVC, JDBC with `JdbcClient`, scheduling
 PostgreSQL 17 with Flyway, gtfs-realtime-bindings and JUnit 6; the page is plain JavaScript with
 Chart.js and Leaflet. It runs in Docker and on Kubernetes, deployed by GitHub Actions. The design
 documents are in [docs/](docs/): the project proposal (`LateMeter.pdf`), the E/R model and schema,
-and the decision log [docs/DECISIONS.md](docs/DECISIONS.md).
+the decision log [docs/DECISIONS.md](docs/DECISIONS.md) and the defence script
+[docs/DEFENCE.md](docs/DEFENCE.md).
 
 ## Running it
 
