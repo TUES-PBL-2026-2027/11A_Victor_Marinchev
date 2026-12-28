@@ -896,7 +896,7 @@ Check on port 8081 in a temporary schema (dropped afterwards), demo mode with th
   port is published for the tests. `DeploymentFilesTest` checks the volume, the password from `.env`,
   the network, the user and the `.dockerignore` rules.
 - **Until the demo recording stops (27 December), only `docker compose up -d postgres`:** the
-  recording collector holds port 8080.
+  recording collector holds port 8080. (No longer needed since 28 December: the recording stopped.)
 
 ## 2026-12-25 – Step 12: CI that tests, builds and publishes the image
 - **CI runs the integration tests too (`./mvnw -B verify -Pit`), against a `postgres:17` container that
@@ -923,3 +923,40 @@ Check on port 8081 in a temporary schema (dropped afterwards), demo mode with th
   docker/setup-buildx-action v4, login-action v4, build-push-action v7), checked on 25 December. The
   workflow passed actionlint 1.7.12 with shellcheck. `DeploymentFilesTest` checks that the image job
   needs the tests, pushes only from main with the SHA tag, and alone has `packages: write`.
+
+## 2026-12-28 – Step 12: LateMeter on Kubernetes
+- **Plain YAML in `k8s/`, put together by a kustomization (`kubectl apply -k k8s`), one file per
+  component.** Rejected: a Helm chart, which adds templates and a tool for one environment. kustomize
+  is part of kubectl; it also makes the Secret and sets the image tag, which CI will set to the SHA.
+- **The password only in `k8s/secret.env` (ignored by Git), turned into the Secret `latemeter-db` by
+  the kustomization's `secretGenerator`, without the hash suffix,** so that the name stays
+  `latemeter-db`. Every `POSTGRES_PASSWORD` is a `secretKeyRef`; the ConfigMap `latemeter-config` has the
+  rest (host, database, user). Rejected: a Secret manifest with base64 (base64 is not encryption) and
+  `kubectl create secret` by hand only (CI could not do it the same way). Changing the password later
+  needs a change in PostgreSQL too: the image sets it only when it creates the database.
+- **The package in GHCR stays private: the organization does not allow public packages.** Both
+  Deployments pull with `imagePullSecrets: ghcr-pull`, a docker-registry Secret made by hand once from a
+  personal access token with only `read:packages`; it is not in the repository and not in the
+  kustomization, so `kubectl apply -k` never overwrites it.
+- **PostgreSQL is a StatefulSet of 1 with an explicit PersistentVolume (`hostPath` under
+  `/var/lib/k8s-pvs`, where Docker Desktop keeps its own volumes, `storageClassName: manual`, `Retain`)
+  and a claim bound to it by `volumeName`.** Rejected: the default `hostpath` StorageClass, which
+  creates the PV by itself and deletes it with the claim; the criteria ask for a PV and a PVC that one
+  can show. The `postgres` Service is ClusterIP: only the pods reach the database. The database's
+  `TZ` comes from the ConfigMap key `POSTGRES_TZ`, given only to the database container, so the
+  application still takes its zone from the code. Deleting `postgres-0` was tried: the new pod had the
+  same data, and the applications reconnected by themselves (Hikari drops the dead connections).
+- **The web pods: RollingUpdate with `maxSurge: 1, maxUnavailable: 0`, readiness on the Actuator, and a
+  `preStop` sleep of 5 seconds,** so that the Service stops sending requests to a pod before it stops.
+  Tried with `kubectl rollout restart`: 195 requests during the rollout, all 200. The NodePort is
+  30080. The collector has no Service: nobody calls it.
+- **Every application pod: an init container (`postgres:17`, `pg_isready`) waits for the database;
+  `runAsNonRoot` with UID 10001, no privilege escalation, no capabilities; `enableServiceLinks: false`.**
+  A startup probe on the liveness allows up to 2 minutes for the start; the import after it does not
+  count, because liveness is UP during the import. Memory: request 512 Mi, limit 1 Gi (used 330–440 Mi
+  after the import); the database 256 Mi / 512 Mi. The three pods that started together imported the
+  timetable at the same time without an error, and Flyway migrated once.
+- `DeploymentFilesTest` checks that every manifest is in the kustomization, that no Secret is in Git,
+  that every password comes from `latemeter-db`, the pull secret, the image without a tag, the non-root
+  user, the probes, two web replicas with `maxUnavailable: 0`, one collector with `Recreate`, the PV
+  with `Retain` and the NodePort.

@@ -1,0 +1,30 @@
+# LateMeter on Kubernetes: kubectl apply -k k8s
+# Needs, before the first apply (see README, "Running on Kubernetes"):
+#   k8s/secret.env          the database password; copy secret.env.example, never committed
+#   Secret ghcr-pull        in the namespace latemeter, to pull the private image from GHCR
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: latemeter
+
+resources:
+  - namespace.yaml
+  - config.yaml
+  - postgres-storage.yaml
+  - postgres.yaml
+  - web.yaml
+  - collector.yaml
+
+# The password comes only from this file, which Git ignores; CI writes it from a GitHub secret.
+secretGenerator:
+  - name: latemeter-db
+    envs:
+      - secret.env
+    options:
+      # A fixed name, so that kubectl get secret latemeter-db finds it.
+      disableNameSuffixHash: true
+
+# The tag of the image for both Deployments; CI replaces it with the commit SHA.
+images:
+  - name: ghcr.io/tues-pbl-2026-2027/11a_victor_marinchev
+    newTag: latest

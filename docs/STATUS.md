@@ -1,6 +1,7 @@
 # LateMeter – status
-Last updated: 2026-12-25, step 12 (containers, Kubernetes, CI/CD): the settings for running
-several copies of the program, the program in Docker, and CI that tests it and publishes its image
+Last updated: 2026-12-28, step 12 (containers, Kubernetes, CI/CD): the settings for running
+several copies of the program, the program in Docker, CI that tests it and publishes its image, and
+the program on Kubernetes
 
 The program keeps the official timetable of nine lines up to date in its database.
 It also records when the vehicles of these lines reach their stops, and it can compute
@@ -133,8 +134,19 @@ The image holds only Java and the program, not the source code, the tools that b
 password, and the program in it does not run as the administrator (root). After about 20 seconds,
 when the timetable is imported, `docker compose ps` shows the program as healthy. Tried on 25
 December as a separate copy on ports 8090 and 5433, next to the running collector: it imported the
-timetable and served the page and the API. Until the recording for the demo stops on 27 December,
-port 8080 is taken, so only the database is started with `docker compose up -d postgres`.
+timetable and served the page and the API.
+
+### The program on Kubernetes
+`kubectl apply -k k8s` starts the program on the Kubernetes of Docker Desktop, with a database of its
+own: two copies show the page and the API at `http://localhost:30080`, one more collects the arrivals,
+and PostgreSQL keeps its files on a disk of the cluster that outlives its container. The settings are
+in one place and the password in another, which only the cluster has: it is in no file of the
+project. The program's image comes from GitHub Container Registry, where it is private, so the cluster
+uses a key with read access that is created by hand once. Tried on 28 December: all four pods were
+ready in under 40 seconds and the three copies imported the timetable at the same time without
+errors; after the database pod was deleted, the new one had the same 59 arrivals and 3119 trips, and
+the collection went on by itself; while the two web copies were replaced one by one, 195 requests
+to the API all got an answer. The password was not in the files or in `kubectl describe`.
 
 ### Recording data for the demo
 Started with `--latemeter.record.enabled=true`, the program records the arrivals as usual and
@@ -207,13 +219,14 @@ marked inactive instead of deleted, so the history is kept. Try it against the
 real database with `docker compose up -d postgres`, then `./mvnw verify -Pit`.
 
 ### Automated tests
-`./mvnw test` runs 323 tests in a few seconds, without a database or internet
+`./mvnw test` runs 328 tests in a few seconds, without a database or internet
 access once the libraries are downloaded. They also check that the Bulgarian and the
 English texts of the page have the same entries, that every code the API can return
 has a translation, that every file the page loads is part of the program, each library
 with its license, that the browser always gets the current page after an update
-instead of an old copy from its cache, and that the Docker and CI files keep their rules (the
-data volume, no password in them, a normal user, publishing only from main). `./mvnw verify -Pit` also runs 21
+instead of an old copy from its cache, and that the Docker, CI and Kubernetes files keep their rules
+(the data volume, no password in them, a normal user, publishing only from main, one collector, the
+database on a persistent volume). `./mvnw verify -Pit` also runs 21
 integration tests against PostgreSQL, in a separate schema, so collected data is
 not touched.
 
@@ -221,12 +234,13 @@ not touched.
 On every push and pull request GitHub Actions builds the program and runs all its tests, the
 integration tests too, against a database of its own that lives only during the run. Then it builds
 the Docker image; after a push to `main` it also publishes it to GitHub Container Registry, marked
-with the commit it was built from and as `latest`, so that anyone can download it with
-`docker pull ghcr.io/tues-pbl-2026-2027/11a_victor_marinchev:latest`. An image is never published from
-code that failed its tests. The results are in the Actions tab of the repository; the published
-image is under Packages. It still has to run on GitHub once after the push.
+with the commit it was built from and as `latest`. The image is private, because the organization
+does not allow public packages: downloading it needs a GitHub key with read access. An image is
+never published from code that failed its tests. The results are in the Actions tab of the
+repository; the published image is under Packages. It ran on GitHub for the first time on 25
+December, and passed.
 
 ## Not yet implemented
 - The demo recording inside the program: several recorded days, chosen when the recording ends (step 9)
-- The program on Kubernetes, deployed automatically by GitHub Actions after every push to main (step 12)
+- Deploying to Kubernetes automatically by GitHub Actions after every push to main (step 12)
 - Final review and preparation for the defence (step 13)

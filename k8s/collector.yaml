@@ -1,0 +1,85 @@
+# The collection: the same image, one copy, which downloads the vehicle positions and stores the
+# arrivals. Recreate: the old pod stops before the new one starts, so two never collect at once.
+# No Service: nobody calls it; the probes reach the pod directly.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: latemeter-collector
+  labels:
+    app.kubernetes.io/name: latemeter
+    app.kubernetes.io/component: collector
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: latemeter
+      app.kubernetes.io/component: collector
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: latemeter
+        app.kubernetes.io/component: collector
+    spec:
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: ghcr-pull
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      initContainers:
+        - name: wait-for-database
+          image: postgres:17
+          command: ["sh", "-c", "until pg_isready -h \"$POSTGRES_HOST\" -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"; do sleep 2; done"]
+          envFrom:
+            - configMapRef:
+                name: latemeter-config
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      containers:
+        - name: latemeter
+          image: ghcr.io/tues-pbl-2026-2027/11a_victor_marinchev
+          envFrom:
+            - configMapRef:
+                name: latemeter-config
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: latemeter-db
+                  key: POSTGRES_PASSWORD
+            - name: LATEMETER_COLLECTION_ENABLED
+              value: "true"
+          ports:
+            - name: http
+              containerPort: 8080
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 2
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]

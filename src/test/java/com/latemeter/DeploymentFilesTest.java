@@ -9,15 +9,18 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
 
 /**
- * The rules of the Docker and CI files that a mistake would break quietly: the collected data, the
- * password, the user the application runs as, and what is published. Reads the files of the project.
+ * The rules of the Docker, CI and Kubernetes files that a mistake would break quietly: the collected
+ * data, the password, the user the application runs as, what is published and who collects. Reads
+ * the files of the project.
  */
 class DeploymentFilesTest {
 
@@ -106,6 +109,146 @@ class DeploymentFilesTest {
 		assertEquals(Map.of("contents", "read"), workflow.get("permissions"));
 		assertEquals(Map.of("contents", "read", "packages", "write"), image.get("permissions"));
 		assertFalse(map(jobs.get("build-test")).containsKey("permissions"));
+	}
+
+	@Test
+	void kubernetesTakesEveryFileAndThePasswordOnlyFromTheIgnoredFile() throws IOException {
+		Map<String, Object> kustomization = yaml("k8s/kustomization.yaml");
+		List<String> manifests;
+		try (var files = Files.list(Path.of("k8s"))) {
+			manifests = files.map(file -> file.getFileName().toString())
+					.filter(name -> name.endsWith(".yaml") && !name.equals("kustomization.yaml"))
+					.sorted().toList();
+		}
+		Map<String, Object> secret = map(list(kustomization.get("secretGenerator")).getFirst());
+
+		assertEquals(manifests, list(kustomization.get("resources")).stream().map(String::valueOf).sorted().toList(),
+				"a file left out of the kustomization is never applied");
+		assertEquals("latemeter-db", secret.get("name"));
+		assertEquals(List.of("secret.env"), secret.get("envs"));
+		assertTrue(lines(".gitignore").contains("/k8s/secret.env"));
+		assertTrue(Files.exists(Path.of("k8s/secret.env.example")));
+		kubernetes().forEach(resource -> assertNotEquals("Secret", resource.get("kind"), "a Secret in Git: " + resource));
+	}
+
+	@Test
+	void everyPasswordInTheClusterComesFromTheSecret() throws IOException {
+		for (Map<String, Object> workload : workloads()) {
+			for (Map<String, Object> container : containers(workload)) {
+				for (Object variable : list(container.getOrDefault("env", List.of()))) {
+					Map<String, Object> env = map(variable);
+					if (String.valueOf(env.get("name")).contains("PASSWORD")) {
+						assertFalse(env.containsKey("value"), name(workload) + " writes " + env.get("name"));
+						assertEquals("latemeter-db", map(map(env.get("valueFrom")).get("secretKeyRef")).get("name"));
+					}
+				}
+			}
+		}
+		map(resource("ConfigMap", "latemeter-config").get("data")).keySet()
+				.forEach(key -> assertFalse(key.contains("PASSWORD"), key));
+	}
+
+	@Test
+	void applicationPodsPullThePrivateImageAndRunAsANormalUser() throws IOException {
+		for (String deployment : List.of("latemeter-web", "latemeter-collector")) {
+			Map<String, Object> pod = podSpec(resource("Deployment", deployment));
+			Map<String, Object> app = containers(resource("Deployment", deployment)).stream()
+					.filter(container -> "latemeter".equals(container.get("name"))).findFirst().orElseThrow();
+
+			// The package in GHCR is private; the Secret is created by hand, outside the repository.
+			assertEquals(List.of(Map.of("name", "ghcr-pull")), pod.get("imagePullSecrets"), deployment);
+			// Without a tag: the kustomization sets it, and CI sets the commit SHA there.
+			assertEquals("ghcr.io/tues-pbl-2026-2027/11a_victor_marinchev", app.get("image"), deployment);
+			assertEquals(true, map(pod.get("securityContext")).get("runAsNonRoot"), deployment);
+			assertEquals(false, pod.get("enableServiceLinks"), deployment + ": POSTGRES_PORT=tcp://... from the Service");
+			assertEquals("/actuator/health/readiness", map(map(app.get("readinessProbe")).get("httpGet")).get("path"));
+			assertEquals("/actuator/health/liveness", map(map(app.get("livenessProbe")).get("httpGet")).get("path"));
+		}
+		assertEquals("ghcr.io/tues-pbl-2026-2027/11a_victor_marinchev",
+				map(list(yaml("k8s/kustomization.yaml").get("images")).getFirst()).get("name"));
+	}
+
+	@Test
+	void webPodsAreReplacedOneByOneAndOnlyOneCollects() throws IOException {
+		Map<String, Object> web = map(resource("Deployment", "latemeter-web").get("spec"));
+		Map<String, Object> collector = map(resource("Deployment", "latemeter-collector").get("spec"));
+
+		assertEquals(2, web.get("replicas"));
+		assertEquals("RollingUpdate", map(web.get("strategy")).get("type"));
+		assertEquals(0, map(map(web.get("strategy")).get("rollingUpdate")).get("maxUnavailable"),
+				"an old pod stops only when a new one is ready");
+		assertEquals("false", collectionEnabled("latemeter-web"));
+		// Two collectors would store every arrival twice; Recreate stops the old one first.
+		assertEquals(1, collector.get("replicas"));
+		assertEquals("Recreate", map(collector.get("strategy")).get("type"));
+		assertEquals("true", collectionEnabled("latemeter-collector"));
+	}
+
+	@Test
+	void databaseKeepsItsDataOnAPersistentVolumeAndOnlyThePageIsOpen() throws IOException {
+		Map<String, Object> postgres = resource("StatefulSet", "postgres");
+		Map<String, Object> container = containers(postgres).getFirst();
+		Map<String, Object> claim = resource("PersistentVolumeClaim", "postgres-data");
+		Map<String, Object> volume = resource("PersistentVolume", String.valueOf(map(claim.get("spec")).get("volumeName")));
+		Map<String, Object> web = map(resource("Service", "latemeter-web").get("spec"));
+
+		assertEquals("postgres:17", container.get("image"));
+		assertEquals(List.of(Map.of("name", "data", "mountPath", "/var/lib/postgresql/data")), container.get("volumeMounts"));
+		assertEquals(List.of(Map.of("name", "data", "persistentVolumeClaim", Map.of("claimName", "postgres-data"))),
+				podSpec(postgres).get("volumes"));
+		assertEquals("Retain", map(volume.get("spec")).get("persistentVolumeReclaimPolicy"), "deleting the claim keeps the data");
+		assertEquals("ClusterIP", map(resource("Service", "postgres").get("spec")).get("type"));
+		assertEquals("postgres", map(resource("ConfigMap", "latemeter-config").get("data")).get("POSTGRES_HOST"));
+		assertEquals("NodePort", web.get("type"));
+		assertEquals(30080, map(list(web.get("ports")).getFirst()).get("nodePort"));
+		assertEquals(map(map(resource("Deployment", "latemeter-web").get("spec")).get("selector")).get("matchLabels"),
+				web.get("selector"));
+	}
+
+	private static String collectionEnabled(String deployment) throws IOException {
+		return containers(resource("Deployment", deployment)).stream()
+				.flatMap(container -> list(container.getOrDefault("env", List.of())).stream())
+				.map(DeploymentFilesTest::map)
+				.filter(env -> "LATEMETER_COLLECTION_ENABLED".equals(env.get("name")))
+				.map(env -> String.valueOf(env.get("value")))
+				.findFirst().orElseThrow();
+	}
+
+	/** Every resource of the kustomization, from all its files. */
+	private static List<Map<String, Object>> kubernetes() throws IOException {
+		List<Map<String, Object>> resources = new ArrayList<>();
+		for (Object file : list(yaml("k8s/kustomization.yaml").get("resources"))) {
+			for (Object document : new Yaml().loadAll(Files.readString(Path.of("k8s", file.toString()), StandardCharsets.UTF_8))) {
+				resources.add(map(document));
+			}
+		}
+		return resources;
+	}
+
+	private static Map<String, Object> resource(String kind, String name) throws IOException {
+		return kubernetes().stream()
+				.filter(resource -> kind.equals(resource.get("kind")) && name.equals(name(resource)))
+				.findFirst().orElseThrow(() -> new AssertionError("no " + kind + " " + name));
+	}
+
+	private static List<Map<String, Object>> workloads() throws IOException {
+		return kubernetes().stream()
+				.filter(resource -> List.of("Deployment", "StatefulSet").contains(resource.get("kind"))).toList();
+	}
+
+	private static Map<String, Object> podSpec(Map<String, Object> workload) {
+		return map(map(map(workload.get("spec")).get("template")).get("spec"));
+	}
+
+	/** The init containers too: they get settings like the others. */
+	private static List<Map<String, Object>> containers(Map<String, Object> workload) {
+		Map<String, Object> pod = podSpec(workload);
+		return Stream.concat(list(pod.get("containers")).stream(),
+				list(pod.getOrDefault("initContainers", List.of())).stream()).map(DeploymentFilesTest::map).toList();
+	}
+
+	private static String name(Map<String, Object> resource) {
+		return String.valueOf(map(resource.get("metadata")).get("name"));
 	}
 
 	private static List<String> lines(String file) throws IOException {

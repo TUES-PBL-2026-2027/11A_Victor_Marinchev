@@ -1,0 +1,36 @@
+# The disk of the database: a directory of the node, where Docker Desktop keeps its own volumes,
+# so that the data outlives the pod. Retain: deleting the claim does not delete the data.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: latemeter-postgres
+  labels:
+    app.kubernetes.io/name: latemeter
+    app.kubernetes.io/component: database
+spec:
+  capacity:
+    storage: 5Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  # No provisioner has this class, so only the claim below can bind this volume.
+  storageClassName: manual
+  hostPath:
+    path: /var/lib/k8s-pvs/latemeter-postgres
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data
+  labels:
+    app.kubernetes.io/name: latemeter
+    app.kubernetes.io/component: database
+spec:
+  storageClassName: manual
+  volumeName: latemeter-postgres
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi

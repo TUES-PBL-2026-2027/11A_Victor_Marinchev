@@ -106,10 +106,10 @@ kubernetes.io/docs, docs.docker.com, docs.github.com/actions.
 ## Deployment (step 12, ВОТ)
 - One image (multi-stage, non-root); latemeter-web (2 replicas, RollingUpdate, `latemeter.collection.enabled
   =false`) and latemeter-collector (1, Recreate). Every pod imports (fills ServiceCalendar). Probes: Actuator.
-- Docker Desktop Kubernetes: own PostgreSQL 17 (StatefulSet, PV + PVC), ConfigMap, NodePort 30080; the
-  password only in the Secret latemeter-db. CI: test (with -Pit) → GHCR, tag = SHA → self-hosted deploy.
-- compose.yaml: volume `latemeter-data` is never renamed (the collected data); while collector.jar runs
-  (until 27.12) only `docker compose up -d postgres`, as it holds port 8080.
+- Docker Desktop Kubernetes, `k8s/` + kustomize: own PostgreSQL 17 (StatefulSet, PV + PVC), ConfigMap, NodePort
+  30080; the password only in the Secret latemeter-db (from the ignored k8s/secret.env). The GHCR package is
+  private: pull Secret ghcr-pull, made by hand, never in the repo. CI: test (-Pit) → GHCR, tag = SHA → self-hosted deploy.
+- compose.yaml: volume `latemeter-data` is never renamed (the collected data).
 
 ## How we work
 - One step at a time; the next one only when I say so.
@@ -135,5 +135,5 @@ kubernetes.io/docs, docs.docker.com, docs.github.com/actions.
   No session details – the code history is in Git.
 
 ## Progress
-Steps 1–11 done (9: demo data after the recording). Now 12 – ВОТ: settings, Docker, CI with GHCR done;
-next Kubernetes and the deploy job after 27.12. Then 13 – final review, defence. Details: docs/STATUS.md
+Steps 1–11 done (9: demo data after the recording). Now 12 – ВОТ: settings, Docker, CI with GHCR,
+Kubernetes done; next the deploy job (self-hosted runner). Then 13 – final review, defence. Details: docs/STATUS.md

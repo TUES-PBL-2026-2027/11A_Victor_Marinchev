@@ -61,6 +61,7 @@ build/
 
 ### Local secrets ###
 .env
+/k8s/secret.env
 
 ### Recordings of the record profile; the chosen ones go to src/main/resources/demo ###
 /recordings/

@@ -1,0 +1,14 @@
+# The settings that are not secret, for the database and the application.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: latemeter-config
+  labels:
+    app.kubernetes.io/name: latemeter
+data:
+  # The ClusterIP Service of the database, resolved by the cluster's DNS.
+  POSTGRES_HOST: postgres
+  POSTGRES_DB: latemeter
+  POSTGRES_USER: latemeter
+  # Only for the database container: the application takes its time zone from the code.
+  POSTGRES_TZ: Europe/Sofia

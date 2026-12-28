@@ -1,0 +1,115 @@
+# The page and the API: two copies that do not collect, so that one can be replaced while the
+# other answers (Rolling Update). The NodePort opens them on http://localhost:30080.
+apiVersion: v1
+kind: Service
+metadata:
+  name: latemeter-web
+  labels:
+    app.kubernetes.io/name: latemeter
+    app.kubernetes.io/component: web
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: latemeter
+    app.kubernetes.io/component: web
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      nodePort: 30080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: latemeter-web
+  labels:
+    app.kubernetes.io/name: latemeter
+    app.kubernetes.io/component: web
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # One new pod at a time, and an old one goes only when the new one is ready.
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: latemeter
+      app.kubernetes.io/component: web
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: latemeter
+        app.kubernetes.io/component: web
+    spec:
+      # Without it Kubernetes adds POSTGRES_PORT=tcp://... and the like for every Service.
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: ghcr-pull
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      initContainers:
+        # Waits for the database, so that the application does not fail its first start.
+        - name: wait-for-database
+          image: postgres:17
+          command: ["sh", "-c", "until pg_isready -h \"$POSTGRES_HOST\" -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"; do sleep 2; done"]
+          envFrom:
+            - configMapRef:
+                name: latemeter-config
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      containers:
+        - name: latemeter
+          image: ghcr.io/tues-pbl-2026-2027/11a_victor_marinchev
+          envFrom:
+            - configMapRef:
+                name: latemeter-config
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: latemeter-db
+                  key: POSTGRES_PASSWORD
+            - name: LATEMETER_COLLECTION_ENABLED
+              value: "false"
+          ports:
+            - name: http
+              containerPort: 8080
+          # Until the application answers; the import after it does not count against the liveness.
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 2
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+          # Ready only after the import at startup.
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 5
+          lifecycle:
+            # Time for the Service to stop sending requests before the application stops.
+            preStop:
+              sleep:
+                seconds: 5
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]

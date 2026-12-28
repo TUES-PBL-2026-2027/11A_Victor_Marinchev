@@ -64,9 +64,44 @@ the network `backend`. The data is in the volume `latemeter-data` and stays afte
 `.env` change the ports on this machine, for example for a second copy:
 `docker compose -p latemeter-check up -d` with other ports has its own containers, network and volume.
 
-Until 27 December 2026 the recording for the demo runs as a separate `java -jar` collector on port
-8080, so until it stops, start only the database with `docker compose up -d postgres`, not the whole
-stack.
+## Running on Kubernetes
+
+The manifests in [k8s/](k8s/) run LateMeter on a local cluster (Docker Desktop with Kubernetes
+turned on; give Docker Desktop 6 GB of memory), with a database of its own, apart from the one of
+Docker Compose:
+
+| File | What it creates |
+|---|---|
+| `namespace.yaml` | the namespace `latemeter` |
+| `config.yaml` | ConfigMap `latemeter-config`: database host, name and user, the database's time zone |
+| `postgres-storage.yaml` | PersistentVolume `latemeter-postgres` (a directory of the node, `Retain`) and its claim `postgres-data` |
+| `postgres.yaml` | StatefulSet `postgres` (`postgres:17`, 1 pod) and its ClusterIP Service `postgres` |
+| `web.yaml` | Deployment `latemeter-web` (2 pods, the page and the API, no collection, RollingUpdate) and the NodePort Service on port 30080 |
+| `collector.yaml` | Deployment `latemeter-collector` (1 pod that collects, `Recreate`, so never two at once) |
+| `kustomization.yaml` | puts them together, makes the Secret `latemeter-db` from `k8s/secret.env` and sets the image tag |
+
+The password is in no file of the repository: `k8s/secret.env` is ignored by Git. The image is pulled
+from GitHub Container Registry, where the package is private, with the Secret `ghcr-pull`, created by
+hand once, with a personal access token (classic) that has only `read:packages`:
+
+```sh
+cp k8s/secret.env.example k8s/secret.env     # then set POSTGRES_PASSWORD, a new one
+kubectl create namespace latemeter
+kubectl -n latemeter create secret docker-registry ghcr-pull --docker-server=ghcr.io \
+  --docker-username=<GitHub user> --docker-password=<token with read:packages>
+kubectl apply -k k8s
+kubectl -n latemeter rollout status deployment/latemeter-web
+```
+
+Open http://localhost:30080. Every pod waits for the database, imports the timetable at startup and
+is ready after it, about 20 s; Flyway lets only one of them create the tables. Useful commands:
+
+```sh
+kubectl -n latemeter get pods,svc,pv,pvc
+kubectl -n latemeter logs deployment/latemeter-web          # "Collection is off"
+kubectl -n latemeter rollout restart deployment/latemeter-web   # replaces the pods one by one
+kubectl -n latemeter delete pod postgres-0                  # a new pod finds the same data
+```
 
 ## Demo mode
 
@@ -169,14 +204,16 @@ request:
    PostgreSQL 17 container started by the job with a random password.
 2. **Build and push the image**, only if the tests passed: the `Dockerfile` is built every time; on a
    push to `main` the image is published to GitHub Container Registry with two tags, the commit SHA
-   (unique, the one a deployment uses) and `latest`:
-
-```sh
-docker pull ghcr.io/tues-pbl-2026-2027/11a_victor_marinchev:latest
-```
+   (unique, the one a deployment uses) and `latest`.
 
 The job publishes with the `GITHUB_TOKEN` of the run (`packages: write` for this job only), so no
-personal token is stored in the repository.
+personal token is stored in the repository. The package is private, because the organization does
+not allow public ones; to pull it, log in with a token that has `read:packages`:
+
+```sh
+docker login ghcr.io -u <GitHub user>
+docker pull ghcr.io/tues-pbl-2026-2027/11a_victor_marinchev:latest
+```
 
 ## Limitations
 
