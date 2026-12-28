@@ -136,4 +136,4 @@ kubernetes.io/docs, docs.docker.com, docs.github.com/actions.
 
 ## Progress
 Steps 1–11 done (9: demo data after the recording). Now 12 – ВОТ: settings, Docker, CI with GHCR,
-Kubernetes done; next the deploy job (self-hosted runner). Then 13 – final review, defence. Details: docs/STATUS.md
+Kubernetes, deploy job done; left: the runner and its first run on GitHub. Then 13 – final review, defence. Details: docs/STATUS.md

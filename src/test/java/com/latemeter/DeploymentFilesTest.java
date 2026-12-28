@@ -112,6 +112,36 @@ class DeploymentFilesTest {
 	}
 
 	@Test
+	void deploysOnlyFromMainAfterTheImageOnTheLocalRunner() throws IOException {
+		Map<String, Object> jobs = map(yaml(".github/workflows/ci.yml").get("jobs"));
+		Map<String, Object> deploy = map(jobs.get("deploy"));
+		List<Map<String, Object>> steps = list(deploy.get("steps")).stream().map(DeploymentFilesTest::map).toList();
+		List<String> scripts = steps.stream().map(step -> String.valueOf(step.get("run"))).toList();
+
+		assertEquals("image", deploy.get("needs"), "the image of this commit must be published first");
+		// Pull requests never reach the runner on this machine.
+		assertEquals("github.event_name == 'push' && github.ref == 'refs/heads/main'", deploy.get("if"));
+		assertEquals(List.of("self-hosted", "latemeter-k8s"), deploy.get("runs-on"));
+		assertEquals("k8s-local", deploy.get("environment"));
+		assertEquals("powershell", map(map(deploy.get("defaults")).get("run")).get("shell"));
+		assertTrue(scripts.contains("kubectl --context docker-desktop apply -k k8s"));
+		for (String deployment : List.of("latemeter-web", "latemeter-collector")) {
+			assertTrue(scripts.stream().anyMatch(script -> script.contains("rollout status deployment/" + deployment)), deployment);
+		}
+		assertTrue(steps.stream().anyMatch(step -> "always()".equals(step.get("if"))
+				&& String.valueOf(step.get("run")).startsWith("Remove-Item") && String.valueOf(step.get("run")).contains("secret.env")),
+				"the password file is removed even after a failure");
+		// The step that sets the SHA replaces exactly this line.
+		assertEquals(1, lines("k8s/kustomization.yaml").stream().filter("newTag: latest"::equals).count());
+		// A secret only through env: written into a script, it would end up in the script file.
+		for (Map.Entry<String, Object> job : jobs.entrySet()) {
+			for (Object step : list(map(job.getValue()).get("steps"))) {
+				assertFalse(String.valueOf(map(step).get("run")).contains("secrets."), job.getKey() + ": " + map(step).get("name"));
+			}
+		}
+	}
+
+	@Test
 	void kubernetesTakesEveryFileAndThePasswordOnlyFromTheIgnoredFile() throws IOException {
 		Map<String, Object> kustomization = yaml("k8s/kustomization.yaml");
 		List<String> manifests;

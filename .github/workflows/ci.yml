@@ -1,7 +1,8 @@
 name: CI/CD
 
 # Every push and pull request is built and tested, and its image is built. Only a push to main
-# publishes the image to GitHub Container Registry, tagged with the commit SHA and latest.
+# publishes the image to GitHub Container Registry, tagged with the commit SHA and latest, and then
+# deploys it to the local Kubernetes cluster through the self-hosted runner.
 on:
   push:
   pull_request:
@@ -107,3 +108,58 @@ jobs:
             org.opencontainers.image.description=LateMeter: delays of the public transport in Sofia
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # Applies the manifests to the local cluster (Docker Desktop) through a runner on the same Windows
+  # machine. Never for pull requests: their code must not run on this machine.
+  deploy:
+    name: Deploy to Kubernetes
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, latemeter-k8s]
+    # Holds K8S_DB_PASSWORD and accepts only main.
+    environment: k8s-local
+    timeout-minutes: 15
+    defaults:
+      run:
+        # Windows PowerShell 5.1. The runner stops a step at a cmdlet error and returns the exit code of
+        # its last command, so each step runs one kubectl.
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v7
+
+      # Only in this checkout; the database in the cluster was created with this password.
+      - name: Database password from the environment's secret
+        env:
+          K8S_DB_PASSWORD: ${{ secrets.K8S_DB_PASSWORD }}
+        run: |
+          if (-not $env:K8S_DB_PASSWORD) { throw 'The secret K8S_DB_PASSWORD of the environment k8s-local is empty' }
+          # .NET writes UTF-8 without a BOM; Set-Content of PowerShell 5.1 would not.
+          [IO.File]::WriteAllText((Join-Path $env:GITHUB_WORKSPACE 'k8s\secret.env'), "POSTGRES_PASSWORD=$env:K8S_DB_PASSWORD`n")
+
+      # The image of this commit, published by the image job, instead of latest.
+      - name: Image tag = commit SHA
+        run: |
+          $file = Join-Path $env:GITHUB_WORKSPACE 'k8s\kustomization.yaml'
+          $text = [IO.File]::ReadAllText($file)
+          $tagged = $text -replace '(?m)^(\s*newTag:\s*)latest\s*$', "`${1}$env:GITHUB_SHA"
+          if ($tagged -eq $text) { throw "No 'newTag: latest' in $file" }
+          [IO.File]::WriteAllText($file, $tagged)
+          Select-String -Path $file -Pattern 'newTag:'
+
+      # --context: never another cluster of this user's kubeconfig.
+      - name: Apply the manifests
+        run: kubectl --context docker-desktop apply -k k8s
+
+      - name: Wait for the web pods
+        run: kubectl --context docker-desktop -n latemeter rollout status deployment/latemeter-web --timeout=300s
+
+      - name: Wait for the collector
+        run: kubectl --context docker-desktop -n latemeter rollout status deployment/latemeter-collector --timeout=300s
+
+      - name: Pods
+        if: always()
+        run: kubectl --context docker-desktop -n latemeter get pods -o wide
+
+      - name: Remove the password file
+        if: always()
+        run: Remove-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'k8s\secret.env') -ErrorAction SilentlyContinue

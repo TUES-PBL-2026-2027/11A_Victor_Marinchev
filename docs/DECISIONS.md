@@ -960,3 +960,30 @@ Check on port 8081 in a temporary schema (dropped afterwards), demo mode with th
   that every password comes from `latemeter-db`, the pull secret, the image without a tag, the non-root
   user, the probes, two web replicas with `maxUnavailable: 0`, one collector with `Recreate`, the PV
   with `Retain` and the NodePort.
+
+## 2026-12-28 – Step 12: deployment from CI
+- **A third job, `deploy`, after `image`, only on a push to `main`, on a self-hosted runner with the
+  labels `self-hosted, latemeter-k8s`, in the environment `k8s-local`.** The cluster is local, so a
+  GitHub-hosted runner cannot reach it. Pull requests never get to the runner: the `if` of the job, the
+  environment that accepts only `main`, and approval for workflows of outside contributors. Rejected:
+  required reviewers on the environment (every deploy would wait for a click, the defence shows an
+  automatic one), and exposing the cluster's API to the internet.
+- **The steps are Windows PowerShell 5.1 (`shell: powershell`), one kubectl per step.** The runner
+  stops a step at a cmdlet error but checks only the exit code of the last native command, so two
+  kubectl calls in one step could hide a failure. Files are written with `[IO.File]::WriteAllText`
+  (UTF-8 without a BOM; `Set-Content` of 5.1 writes ANSI). Tried by running the job's scripts as the
+  runner does (`powershell -command ". 'script.ps1'"`, its first and last line, redirected output): a
+  kubectl line on stderr with exit 0 does not fail a step, exit 1 does; an empty secret and a
+  kustomization without `newTag: latest` stop it. Execution policy RemoteSigned lets the local script
+  run.
+- **The password: the environment's secret `K8S_DB_PASSWORD` → `k8s/secret.env` of the runner's
+  checkout → the Secret `latemeter-db`; the file is deleted at the end even after a failure (and
+  `actions/checkout` cleans ignored files on the next run).** It must be the password the database in
+  the cluster was created with: PostgreSQL takes it only at the first start. The secret goes to the
+  step through `env`, never written into the script (`DeploymentFilesTest` checks all jobs).
+- **The image tag: the step replaces `newTag: latest` with the commit SHA in the runner's checkout
+  only.** Rejected: committing the SHA back to the repository (a commit per deploy, and a loop of
+  workflow runs), and `kubectl set image` after `apply` (two rollouts). Both Deployments then roll: the
+  web pods one by one, the collector by Recreate.
+- **`kubectl --context docker-desktop`** in every step, so that a deploy never goes to another cluster
+  of the same kubeconfig.

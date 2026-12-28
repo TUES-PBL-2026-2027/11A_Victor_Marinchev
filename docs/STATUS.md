@@ -1,7 +1,7 @@
 # LateMeter – status
 Last updated: 2026-12-28, step 12 (containers, Kubernetes, CI/CD): the settings for running
-several copies of the program, the program in Docker, CI that tests it and publishes its image, and
-the program on Kubernetes
+several copies of the program, the program in Docker, CI that tests it and publishes its image, the
+program on Kubernetes, and its automatic deployment
 
 The program keeps the official timetable of nine lines up to date in its database.
 It also records when the vehicles of these lines reach their stops, and it can compute
@@ -219,14 +219,14 @@ marked inactive instead of deleted, so the history is kept. Try it against the
 real database with `docker compose up -d postgres`, then `./mvnw verify -Pit`.
 
 ### Automated tests
-`./mvnw test` runs 328 tests in a few seconds, without a database or internet
+`./mvnw test` runs 329 tests in a few seconds, without a database or internet
 access once the libraries are downloaded. They also check that the Bulgarian and the
 English texts of the page have the same entries, that every code the API can return
 has a translation, that every file the page loads is part of the program, each library
 with its license, that the browser always gets the current page after an update
 instead of an old copy from its cache, and that the Docker, CI and Kubernetes files keep their rules
-(the data volume, no password in them, a normal user, publishing only from main, one collector, the
-database on a persistent volume). `./mvnw verify -Pit` also runs 21
+(the data volume, no password in them, a normal user, publishing and deploying only from main, one
+collector, the database on a persistent volume). `./mvnw verify -Pit` also runs 21
 integration tests against PostgreSQL, in a separate schema, so collected data is
 not touched.
 
@@ -239,8 +239,15 @@ does not allow public packages: downloading it needs a GitHub key with read acce
 never published from code that failed its tests. The results are in the Actions tab of the
 repository; the published image is under Packages. It ran on GitHub for the first time on 25
 December, and passed.
+After a push to `main`, when the image is published, a helper program on the same computer as the
+cluster (a self-hosted runner) puts exactly that image on Kubernetes: the two web copies are replaced
+one by one and the collector after them, and the run ends with the list of pods. The database
+password comes from a secret kept by GitHub for this step only. Tried on 28 December on this computer
+exactly as the helper will run it, with the image of the last commit: the pods were replaced in under
+a minute, the data stayed and the password file was deleted at the end. The helper itself still has to
+be installed and the first run done on GitHub.
 
 ## Not yet implemented
 - The demo recording inside the program: several recorded days, chosen when the recording ends (step 9)
-- Deploying to Kubernetes automatically by GitHub Actions after every push to main (step 12)
+- The first automatic deployment on GitHub, after the runner is installed (step 12)
 - Final review and preparation for the defence (step 13)

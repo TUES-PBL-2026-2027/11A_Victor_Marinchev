@@ -198,7 +198,7 @@ checks that they behave like the JDBC ones. Integration tests use a separate sch
 ## CI/CD
 
 GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs on every push and pull
-request:
+request (the third job only on a push to `main`):
 
 1. **Build and test**: `./mvnw -B verify -Pit`, the unit and the integration tests, against a
    PostgreSQL 17 container started by the job with a random password.
@@ -214,6 +214,22 @@ not allow public ones; to pull it, log in with a token that has `read:packages`:
 docker login ghcr.io -u <GitHub user>
 docker pull ghcr.io/tues-pbl-2026-2027/11a_victor_marinchev:latest
 ```
+
+3. **Deploy to Kubernetes**, only after a push to `main` and the image job: a self-hosted runner on
+   the Windows machine with the cluster (labels `self-hosted`, `latemeter-k8s`; Windows PowerShell 5.1)
+   writes `k8s/secret.env` from the secret `K8S_DB_PASSWORD` of the environment `k8s-local`, sets
+   `newTag` in its own checkout of `k8s/kustomization.yaml` to the commit SHA, runs
+   `kubectl --context docker-desktop apply -k k8s`, waits for the rollout of `latemeter-web` and
+   `latemeter-collector`, lists the pods and deletes the password file. `K8S_DB_PASSWORD` must be the
+   password the cluster's database was created with. A manual `kubectl apply -k k8s` from the
+   repository goes back to `latest`.
+
+Setting it up once: the runner from Settings → Actions → Runners → New self-hosted runner, in
+`C:\actions-runner`, with the label `latemeter-k8s`, started with `run.cmd` as the user whose
+kubeconfig has the context `docker-desktop`; the environment `k8s-local` (Settings → Environments),
+limited to `main`, with the secret `K8S_DB_PASSWORD`; and Settings → Actions → General → "Require
+approval for all external contributors", so that no stranger's pull request runs a workflow before
+someone looks at it (the deploy job never runs for pull requests anyway).
 
 ## Limitations
 
