@@ -1079,3 +1079,12 @@ Check with the README command (`--spring.profiles.active=demo --server.port=8081
   (`PathParameters.line`, four endpoints). Rejected: a base class for the analyses, which would tie them
   together by inheritance for one shared method.
 - The tests did not change except for building the new classes; they check that the behaviour is the same.
+
+## 2026-12-28 – Step 13: tests of wrong input
+- **Every check of a record has a test that it refuses the wrong value:** `LineKey`, `Stop`, `StopTime` in
+  `ModelValidationTest`, `TrackedLines` and `HourlyDelay` in their own tests (also the 0–23 series).
+- **`ScheduleSelectorTest` tests the rules of the import on a timetable built in memory** (a small
+  `Schedule` of the test), not through a ZIP: tracked lines only, at least 5 dates, the window of today
+  to 29 days ahead, the day type by most dates, trips without stop times, a missing stop, the demo's
+  recorded days. Rejected: only `ScheduleImportServiceTest` with ZIP files, where every case needs a
+  changed copy of the ZIP and the rule is tested through the import.
