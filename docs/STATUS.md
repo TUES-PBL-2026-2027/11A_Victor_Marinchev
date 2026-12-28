@@ -1,6 +1,6 @@
 # LateMeter – status
 Last updated: 2026-12-28. Steps 1–12 are done; step 13, the final review and the defence, is under
-way. The newest change: more tests of wrong input and of what the import keeps.
+way. The newest change: `kubectl rollout history` names the commit of every deployment.
 
 The program keeps the official timetable of nine lines up to date in its database.
 It also records when the vehicles of these lines reach their stops, and it can compute
@@ -239,9 +239,12 @@ password comes from a secret kept by GitHub for this step only. Tried on 28 Dece
 exactly as the helper will run it, with the image of the last commit: the pods were replaced in under
 a minute, the data stayed and the password file was deleted at the end. The first real run on GitHub,
 after the push of 28 December, passed, and the cluster has run that commit's image since.
+The history of the deployments on Kubernetes names the commit of every version, so going back to the
+version before is a single command and it is clear which code that is. Not yet tried on GitHub: it
+comes with the next push.
 
 ### Automated tests
-`./mvnw test` runs 369 tests in a few seconds, without a database or internet
+`./mvnw test` runs 370 tests in a few seconds, without a database or internet
 access once the libraries are downloaded. Besides the business logic, they check that wrong
 values (a line without a number, a stop outside the map, an hour 24) are refused at once, and
 which services the import keeps. They also check that the Bulgarian and the
@@ -263,5 +266,4 @@ for more than a minute, such as НДК), and credits ЦГМ (CC BY 4.0), Chart.j
 rejected and why.
 
 ## Not yet implemented
-- Final review and preparation for the defence (step 13): the commit in the deployment's history,
-  the defence script.
+- Final review and preparation for the defence (step 13): the defence script.

@@ -1,0 +1,5 @@
+# actionlint knows only the labels of GitHub's runners; this one is the self-hosted runner next to
+# the local Kubernetes cluster (the deploy job of ci.yml).
+self-hosted-runner:
+  labels:
+    - latemeter-k8s

@@ -136,6 +136,11 @@ class DeploymentFilesTest {
 				"the password file is removed even after a failure");
 		// The step that sets the SHA replaces exactly this line.
 		assertEquals(1, lines("k8s/kustomization.yaml").stream().filter("newTag: latest"::equals).count());
+		// And the change cause of the revision, so that rollout history names the commit.
+		assertEquals(1, lines("k8s/kustomization.yaml").stream()
+				.filter(line -> line.startsWith("kubernetes.io/change-cause: ")).count());
+		assertTrue(scripts.stream().anyMatch(script -> script.contains("change-cause")
+				&& script.contains("$env:GITHUB_SHA")), "a step writes the commit as the change cause");
 		// A secret only through env: written into a script, it would end up in the script file.
 		for (Map.Entry<String, Object> job : jobs.entrySet()) {
 			for (Object step : list(map(job.getValue()).get("steps"))) {
@@ -162,6 +167,17 @@ class DeploymentFilesTest {
 		assertTrue(lines(".gitignore").contains("/k8s/secret.env"));
 		assertTrue(Files.exists(Path.of("k8s/secret.env.example")));
 		kubernetes().forEach(resource -> assertNotEquals("Secret", resource.get("kind"), "a Secret in Git: " + resource));
+	}
+
+	@Test
+	void theChangeCauseIsOnTheDeploymentsAndNotOnTheirPods() throws IOException {
+		Map<String, Object> patch = map(list(yaml("k8s/kustomization.yaml").get("patches")).getFirst());
+		String operations = String.valueOf(patch.get("patch"));
+
+		// A StatefulSet would get it too without the kind, and a pod template would restart its pods.
+		assertEquals(Map.of("kind", "Deployment"), patch.get("target"));
+		assertTrue(operations.contains("path: /metadata/annotations"), operations);
+		assertFalse(operations.contains("template"), operations);
 	}
 
 	@Test

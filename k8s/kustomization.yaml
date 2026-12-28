@@ -28,3 +28,14 @@ secretGenerator:
 images:
   - name: ghcr.io/tues-pbl-2026-2027/11a_victor_marinchev
     newTag: latest
+
+# What kubectl rollout history shows as CHANGE-CAUSE of each revision; CI replaces the value with the
+# commit SHA. On the Deployments only, not on their pod template, where it would restart the pods.
+patches:
+  - target:
+      kind: Deployment
+    patch: |-
+      - op: add
+        path: /metadata/annotations
+        value:
+          kubernetes.io/change-cause: kubectl apply -k k8s by hand, image latest

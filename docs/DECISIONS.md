@@ -1088,3 +1088,14 @@ Check with the README command (`--spring.profiles.active=demo --server.port=8081
   to 29 days ahead, the day type by most dates, trips without stop times, a missing stop, the demo's
   recorded days. Rejected: only `ScheduleImportServiceTest` with ZIP files, where every case needs a
   changed copy of the ZIP and the rule is tested through the import.
+
+## 2026-12-28 – Step 13: the commit in the rollout history
+- **The deploy job writes `kubernetes.io/change-cause: commit <SHA>` on both Deployments**, so
+  `kubectl rollout history` names the commit of every revision, e.g. before a `rollout undo`. The value
+  is in a kustomize patch of `k8s/kustomization.yaml` ("by hand, image latest" for a manual apply) and
+  the job replaces it in its own checkout, as it does with `newTag`. The patch targets the Deployments'
+  own metadata. Rejected: `commonAnnotations`, which also goes onto the pod templates (every deploy
+  would restart the pods for nothing new) and onto the StatefulSet of the database; `kubectl annotate`
+  after the apply, which annotates after the rollout has begun and is lost on the next apply.
+- **`.github/actionlint.yaml` names the label `latemeter-k8s` of the self-hosted runner**, so actionlint
+  checks the workflow without a false warning.

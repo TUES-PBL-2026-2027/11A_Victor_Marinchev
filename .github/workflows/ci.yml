@@ -146,6 +146,16 @@ jobs:
           [IO.File]::WriteAllText($file, $tagged)
           Select-String -Path $file -Pattern 'newTag:'
 
+      # kubectl rollout history then names the commit of every revision, e.g. for a rollout undo.
+      - name: Change cause = commit SHA
+        run: |
+          $file = Join-Path $env:GITHUB_WORKSPACE 'k8s\kustomization.yaml'
+          $text = [IO.File]::ReadAllText($file)
+          $caused = $text -replace '(?m)^(\s*kubernetes\.io/change-cause:\s*).+$', "`${1}commit $env:GITHUB_SHA"
+          if ($caused -eq $text) { throw "No 'kubernetes.io/change-cause:' in $file" }
+          [IO.File]::WriteAllText($file, $caused)
+          Select-String -Path $file -Pattern 'change-cause:'
+
       # --context: never another cluster of this user's kubeconfig.
       - name: Apply the manifests
         run: kubectl --context docker-desktop apply -k k8s

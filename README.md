@@ -87,7 +87,7 @@ Docker Compose:
 | `postgres.yaml` | StatefulSet `postgres` (`postgres:17`, 1 pod) and its ClusterIP Service `postgres` |
 | `web.yaml` | Deployment `latemeter-web` (2 pods, the page and the API, no collection, RollingUpdate) and the NodePort Service on port 30080 |
 | `collector.yaml` | Deployment `latemeter-collector` (1 pod that collects, `Recreate`, so never two at once) |
-| `kustomization.yaml` | puts them together, makes the Secret `latemeter-db` from `k8s/secret.env` and sets the image tag |
+| `kustomization.yaml` | puts them together, makes the Secret `latemeter-db` from `k8s/secret.env`, sets the image tag and the change cause shown by `rollout history` |
 
 The password is in no file of the repository: `k8s/secret.env` is ignored by Git. The image is pulled
 from GitHub Container Registry, where the package is private, with the Secret `ghcr-pull`, created by
@@ -286,11 +286,16 @@ docker pull ghcr.io/tues-pbl-2026-2027/11a_victor_marinchev:latest
 3. **Deploy to Kubernetes**, only after a push to `main` and the image job: a self-hosted runner on
    the Windows machine with the cluster (labels `self-hosted`, `latemeter-k8s`; Windows PowerShell 5.1)
    writes `k8s/secret.env` from the secret `K8S_DB_PASSWORD` of the environment `k8s-local`, sets
-   `newTag` in its own checkout of `k8s/kustomization.yaml` to the commit SHA, runs
-   `kubectl --context docker-desktop apply -k k8s`, waits for the rollout of `latemeter-web` and
-   `latemeter-collector`, lists the pods and deletes the password file. `K8S_DB_PASSWORD` must be the
-   password the cluster's database was created with. A manual `kubectl apply -k k8s` from the
-   repository goes back to `latest`.
+   `newTag` and the annotation `kubernetes.io/change-cause` in its own checkout of
+   `k8s/kustomization.yaml` to the commit SHA, runs `kubectl --context docker-desktop apply -k k8s`,
+   waits for the rollout of `latemeter-web` and `latemeter-collector`, lists the pods and deletes the
+   password file. `K8S_DB_PASSWORD` must be the password the cluster's database was created with.
+   `kubectl -n latemeter rollout history deployment/latemeter-web` then names the commit of every
+   revision. A manual `kubectl apply -k k8s` from the repository goes back to `latest`, with the change
+   cause "kubectl apply -k k8s by hand, image latest".
+
+The workflow passes [actionlint](https://github.com/rhysd/actionlint) (with shellcheck);
+[.github/actionlint.yaml](.github/actionlint.yaml) names the label of the self-hosted runner.
 
 Setting it up once: the runner from Settings → Actions → Runners → New self-hosted runner, in
 `C:\actions-runner`, with the label `latemeter-k8s`, started with `run.cmd` as the user whose
