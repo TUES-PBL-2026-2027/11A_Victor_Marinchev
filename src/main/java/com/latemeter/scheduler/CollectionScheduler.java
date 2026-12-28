@@ -3,8 +3,6 @@ package com.latemeter.scheduler;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashSet;
-import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,7 +12,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import com.latemeter.service.ArrivalCollector;
-import com.latemeter.service.CollectionReport;
+import com.latemeter.service.CollectionTotals;
 import com.latemeter.service.FeedUnavailableException;
 
 /**
@@ -35,13 +33,8 @@ public class CollectionScheduler {
 	private final boolean enabled;
 
 	private Instant summaryStart;
-	private int downloads;
+	private CollectionTotals totals = new CollectionTotals();
 	private int failures;
-	private int vehicles;
-	private int recorded;
-	private int duplicates;
-	private int demoPositions;
-	private final Set<String> unknownTrips = new HashSet<>();
 
 	/** @param enabled false in the web pods of Kubernetes: only one instance may collect */
 	public CollectionScheduler(ArrivalCollector collector, Clock clock,
@@ -62,7 +55,7 @@ public class CollectionScheduler {
 			return;
 		}
 		try {
-			add(collector.collect());
+			totals.add(collector.collect());
 		}
 		catch (FeedUnavailableException e) {
 			// No stack trace: during an outage this repeats every few seconds.
@@ -76,15 +69,6 @@ public class CollectionScheduler {
 		logSummaryIfDue();
 	}
 
-	private void add(CollectionReport report) {
-		downloads++;
-		vehicles += report.vehicles();
-		recorded += report.recorded();
-		duplicates += report.duplicates();
-		demoPositions += report.demoPositions();
-		unknownTrips.addAll(report.unknownTrips());
-	}
-
 	private void logSummaryIfDue() {
 		Instant now = clock.instant();
 		if (now.isBefore(summaryStart.plus(SUMMARY_PERIOD))) {
@@ -92,17 +76,13 @@ public class CollectionScheduler {
 		}
 		log.info("Collection: {} downloads ({} failed rounds), {} vehicle positions on the tracked lines, "
 				+ "{} arrivals recorded, {} duplicates, {} unknown trips skipped",
-				downloads, failures, vehicles, recorded, duplicates, unknownTrips.size());
-		if (demoPositions > 0) {
-			log.info("Recording for the demo: {} vehicle positions written", demoPositions);
+				totals.downloads(), failures, totals.vehicles(), totals.recorded(), totals.duplicates(),
+				totals.unknownTrips());
+		if (totals.demoPositions() > 0) {
+			log.info("Recording for the demo: {} vehicle positions written", totals.demoPositions());
 		}
 		summaryStart = now;
-		demoPositions = 0;
-		downloads = 0;
+		totals = new CollectionTotals();
 		failures = 0;
-		vehicles = 0;
-		recorded = 0;
-		duplicates = 0;
-		unknownTrips.clear();
 	}
 }

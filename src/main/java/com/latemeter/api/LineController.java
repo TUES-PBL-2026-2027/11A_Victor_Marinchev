@@ -14,6 +14,7 @@ import com.latemeter.model.DateRange;
 import com.latemeter.model.DayType;
 import com.latemeter.model.LineKey;
 import com.latemeter.service.DelayStatisticsService;
+import com.latemeter.service.LineRoutes;
 import com.latemeter.service.LineStatistics;
 import com.latemeter.service.SegmentDelayService;
 import com.latemeter.service.ServiceCalendar;
@@ -30,14 +31,16 @@ public class LineController {
 	private final TrackedLines trackedLines;
 	private final DelayStatisticsService statistics;
 	private final SegmentDelayService segments;
+	private final LineRoutes routes;
 	private final ServiceCalendar calendar;
 	private final Clock clock;
 
 	public LineController(TrackedLines trackedLines, DelayStatisticsService statistics, SegmentDelayService segments,
-			ServiceCalendar calendar, Clock clock) {
+			LineRoutes routes, ServiceCalendar calendar, Clock clock) {
 		this.trackedLines = trackedLines;
 		this.statistics = statistics;
 		this.segments = segments;
+		this.routes = routes;
 		this.calendar = calendar;
 		this.clock = clock;
 	}
@@ -53,7 +56,7 @@ public class LineController {
 	public LineStatisticsDto statistics(@PathVariable("type") String type, @PathVariable("number") String number,
 			@RequestParam(name = "from", required = false) String from,
 			@RequestParam(name = "to", required = false) String to) {
-		LineKey line = trackedLines.find(type, number).orElseThrow(() -> new ApiException(ErrorCode.UNKNOWN_LINE));
+		LineKey line = PathParameters.line(trackedLines, type, number);
 		DateRange period = RequestParameters.period(from, to, LocalDate.now(clock));
 		LineStatistics result = statistics.lineStatistics(line, period);
 		List<LineStatisticsDto.DayTypeHours> dayTypes = result.byDayType().keySet().stream()
@@ -73,7 +76,7 @@ public class LineController {
 			@RequestParam(name = "dayType", required = false) String dayType,
 			@RequestParam(name = "from", required = false) String from,
 			@RequestParam(name = "to", required = false) String to) {
-		LineKey line = trackedLines.find(type, number).orElseThrow(() -> new ApiException(ErrorCode.UNKNOWN_LINE));
+		LineKey line = PathParameters.line(trackedLines, type, number);
 		LocalDate today = LocalDate.now(clock);
 		DayType chosenDayType = RequestParameters.dayType(dayType, calendar.dayTypeOf(today));
 		DateRange period = RequestParameters.period(from, to, today);
@@ -91,10 +94,10 @@ public class LineController {
 	@GetMapping("/{type}/{number}/directions")
 	public LineDirectionsDto directions(@PathVariable("type") String type, @PathVariable("number") String number,
 			@RequestParam(name = "dayType", required = false) String dayType) {
-		LineKey line = trackedLines.find(type, number).orElseThrow(() -> new ApiException(ErrorCode.UNKNOWN_LINE));
+		LineKey line = PathParameters.line(trackedLines, type, number);
 		DayType chosenDayType = RequestParameters.dayType(dayType, calendar.dayTypeOf(LocalDate.now(clock)));
 		return new LineDirectionsDto(LineDto.of(line), chosenDayType,
-				segments.routes(line, chosenDayType).stream().map(LineDirectionsDto.Direction::of).toList());
+				routes.routes(line, chosenDayType).stream().map(LineDirectionsDto.Direction::of).toList());
 	}
 
 	private static LineStatisticsDto.DayTypeHours dayTypeHours(LineStatistics result, DayType dayType) {

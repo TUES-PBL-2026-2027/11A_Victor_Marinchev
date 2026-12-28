@@ -1,6 +1,6 @@
 # LateMeter – status
 Last updated: 2026-12-28. Steps 1–12 are done; step 13, the final review and the defence, is under
-way. The newest change: a clean-up of the code, which the program does not notice.
+way. The newest change: simpler code in the analyses, which the program does not notice.
 
 The program keeps the official timetable of nine lines up to date in its database.
 It also records when the vehicles of these lines reach their stops, and it can compute
@@ -261,5 +261,5 @@ for more than a minute, such as НДК), and credits ЦГМ (CC BY 4.0), Chart.j
 rejected and why.
 
 ## Not yet implemented
-- Final review and preparation for the defence (step 13): simpler code in a few long classes, more
-  tests of wrong input, the commit in the deployment's history, the defence script.
+- Final review and preparation for the defence (step 13): more tests of wrong input, the commit in
+  the deployment's history, the defence script.

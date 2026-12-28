@@ -29,7 +29,8 @@ class SegmentDelayServiceTest {
 	private static final DateRange WEEK = new DateRange(MON, SUN);
 
 	private final AnalysisFixture f = new AnalysisFixture();
-	private final SegmentDelayService service = new SegmentDelayService(f.trips, f.stopTimes, f.stops,
+	private final LineRoutes routes = new LineRoutes(f.trips, f.stopTimes, f.stops);
+	private final SegmentDelayService service = new SegmentDelayService(routes, f.trips, f.stopTimes,
 			f.observations, new MedianDelayEstimator());
 
 	private final Stop a = f.stop("A");
@@ -199,16 +200,16 @@ class SegmentDelayServiceTest {
 		assertEquals(2, directions.get(1).trips());
 		// The routes for choosing a stop are the same directions, without the delays.
 		assertEquals(List.of(new LineRoute(3, List.of(a, b, c, d)), new LineRoute(2, List.of(d, c, b, a))),
-				service.routes(TRAM_5, DayType.WEEKDAY));
+				routes.routes(TRAM_5, DayType.WEEKDAY));
 	}
 
 	@Test
 	void routesNeedNoObservations() {
 		f.trip(TRAM_5, DayType.WEEKDAY, List.of(a, b, c), "08:00:00", "08:05:00", "08:10:00");
 
-		assertEquals(List.of(new LineRoute(1, List.of(a, b, c))), service.routes(TRAM_5, DayType.WEEKDAY));
-		assertEquals(List.of(), service.routes(TRAM_5, DayType.WEEKEND));
-		assertEquals(List.of(), service.routes(TROLLEYBUS_5, DayType.WEEKDAY));
+		assertEquals(List.of(new LineRoute(1, List.of(a, b, c))), routes.routes(TRAM_5, DayType.WEEKDAY));
+		assertEquals(List.of(), routes.routes(TRAM_5, DayType.WEEKEND));
+		assertEquals(List.of(), routes.routes(TROLLEYBUS_5, DayType.WEEKDAY));
 	}
 
 	@Test

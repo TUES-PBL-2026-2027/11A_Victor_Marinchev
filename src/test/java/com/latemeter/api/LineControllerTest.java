@@ -29,6 +29,7 @@ import com.latemeter.model.VehicleType;
 import com.latemeter.service.AnalysisFixture;
 import com.latemeter.service.DelayStatisticsService;
 import com.latemeter.service.EstimateStatus;
+import com.latemeter.service.LineRoutes;
 import com.latemeter.service.SegmentDelayService;
 import com.latemeter.service.ServiceCalendar;
 import com.latemeter.service.TrackedLines;
@@ -56,10 +57,11 @@ class LineControllerTest {
 	}
 
 	private LineController controller(Clock clock) {
+		LineRoutes routes = new LineRoutes(f.trips, f.stopTimes, f.stops);
 		return new LineController(tracked,
 				new DelayStatisticsService(f.observations, f.trips, new MedianDelayEstimator()),
-				new SegmentDelayService(f.trips, f.stopTimes, f.stops, f.observations, new MedianDelayEstimator()),
-				calendar, clock);
+				new SegmentDelayService(routes, f.trips, f.stopTimes, f.observations, new MedianDelayEstimator()),
+				routes, calendar, clock);
 	}
 
 	@Test

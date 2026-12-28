@@ -94,32 +94,38 @@ public class RealisticScheduleService {
 						Collectors.mapping(ArrivalObservation::stopSequence, Collectors.toSet())));
 		Map<StopTime, NoDataReason> reasons = new HashMap<>();
 		for (ScheduledVisit visit : unmeasured) {
-			List<StopTime> route = routesOf.get(visit.trip().id());
-			Set<Integer> seen = seenAt.getOrDefault(visit.trip().id(), Set.of());
-			int at = IntStream.range(0, route.size())
-					.filter(i -> route.get(i).stopSequence() == visit.stopTime().stopSequence())
-					.findFirst()
-					.orElseThrow();
-			NoDataReason reason = null;
-			if (at == 0) {
-				reason = NoDataReason.FIRST_STOP;
-			}
-			else if (at == route.size() - 1) {
-				reason = NoDataReason.LAST_STOP;
-			}
-			else if (!measuredHere.contains(visit.route().lineKey())
-					&& seen.contains(route.get(at - 1).stopSequence())
-					&& seen.contains(route.get(at + 1).stopSequence())) {
-				reason = NoDataReason.STOP_NOT_MEASURED;
-			}
-			else if (!seen.isEmpty()) {
-				reason = NoDataReason.MEASURED_ELSEWHERE;
-			}
+			NoDataReason reason = reasonFor(visit, routesOf.get(visit.trip().id()),
+					seenAt.getOrDefault(visit.trip().id(), Set.of()), measuredHere.contains(visit.route().lineKey()));
 			if (reason != null) {
 				reasons.put(visit.stopTime(), reason);
 			}
 		}
 		return reasons;
+	}
+
+	/**
+	 * @param route          the stop times of the visit's trip, in order
+	 * @param seen           the stop sequences where the trip has arrivals in the period
+	 * @param lineMeasuredHere whether any trip of the line has an arrival at this stop
+	 * @return null if the data cannot tell
+	 */
+	private static NoDataReason reasonFor(ScheduledVisit visit, List<StopTime> route, Set<Integer> seen,
+			boolean lineMeasuredHere) {
+		int at = IntStream.range(0, route.size())
+				.filter(i -> route.get(i).stopSequence() == visit.stopTime().stopSequence())
+				.findFirst()
+				.orElseThrow();
+		if (at == 0) {
+			return NoDataReason.FIRST_STOP;
+		}
+		if (at == route.size() - 1) {
+			return NoDataReason.LAST_STOP;
+		}
+		if (!lineMeasuredHere && seen.contains(route.get(at - 1).stopSequence())
+				&& seen.contains(route.get(at + 1).stopSequence())) {
+			return NoDataReason.STOP_NOT_MEASURED;
+		}
+		return seen.isEmpty() ? null : NoDataReason.MEASURED_ELSEWHERE;
 	}
 
 	/**
@@ -177,9 +183,7 @@ public class RealisticScheduleService {
 		if (found.isEmpty()) {
 			return List.of();
 		}
-		Map<Integer, Trip> tripsById = trips
-				.findByIds(found.stream().map(ArrivalObservation::tripId).collect(Collectors.toSet())).stream()
-				.collect(Collectors.toMap(Trip::id, Function.identity()));
+		Map<Integer, Trip> tripsById = ObservedTrips.byId(trips, found);
 		Map<Integer, LineKey> lines = routes.findAll().stream()
 				.collect(Collectors.toMap(Route::id, Route::lineKey));
 		return found.stream()

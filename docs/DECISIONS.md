@@ -1066,3 +1066,16 @@ Check with the README command (`--spring.profiles.active=demo --server.port=8081
   off for the whole run; Spring gives an empty Optional when its bean is absent, and there is no null to
   check); `LineRankingService` and `ArrivalDetector` take the tracked lines as a plain collection, which
   their tests can build without Spring.
+
+## 2026-12-28 – Step 13: simpler code, the same behaviour
+- **The directions of a line are a class of their own, `LineRoutes`;** `SegmentDelayService` only measures
+  the segments and gets the routes from it. Reason: the class had two jobs, and `/directions` needs only
+  the routes. The rule of the directions is unchanged (see step 11).
+- **Long methods split:** the measuring of the heat map (`TripStops`, `addSegmentEndingAt`) and the reason
+  for a row without data (`reasonFor`); each part is now under 25 lines.
+- **Repeated code in one place:** the trips of a group of observations (`ObservedTrips`, three analyses),
+  the 0–23 series and the number of hours (`HourlyDelay.allHours`, `HOURS_PER_DAY`), the totals of the
+  collection rounds (`CollectionTotals`, the live log and the demo) and the 404 of an unknown line
+  (`PathParameters.line`, four endpoints). Rejected: a base class for the analyses, which would tie them
+  together by inheritance for one shared method.
+- The tests did not change except for building the new classes; they check that the behaviour is the same.

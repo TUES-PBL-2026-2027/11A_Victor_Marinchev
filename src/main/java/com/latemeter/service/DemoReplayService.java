@@ -1,8 +1,5 @@
 package com.latemeter.service;
 
-import java.util.HashSet;
-import java.util.Set;
-
 import org.springframework.transaction.support.TransactionOperations;
 
 import com.latemeter.data.feed.RecordedFeed;
@@ -31,7 +28,7 @@ public class DemoReplayService {
 	}
 
 	public ReplayReport replay() {
-		Totals totals = new Totals();
+		CollectionTotals totals = new CollectionTotals();
 		while (recording.hasNext()) {
 			transaction.executeWithoutResult(status -> {
 				for (int i = 0; i < DOWNLOADS_PER_TRANSACTION && recording.hasNext(); i++) {
@@ -39,8 +36,8 @@ public class DemoReplayService {
 				}
 			});
 		}
-		return new ReplayReport(totals.downloads, totals.vehicles, totals.recorded, totals.duplicates,
-				totals.unknownTrips.size());
+		return new ReplayReport(totals.downloads(), totals.vehicles(), totals.recorded(), totals.duplicates(),
+				totals.unknownTrips());
 	}
 
 	/**
@@ -48,22 +45,5 @@ public class DemoReplayService {
 	 *                     than 0 means that the timetable does not match the recording
 	 */
 	public record ReplayReport(int downloads, int vehicles, int recorded, int duplicates, int unknownTrips) {
-	}
-
-	private static final class Totals {
-
-		private int downloads;
-		private int vehicles;
-		private int recorded;
-		private int duplicates;
-		private final Set<String> unknownTrips = new HashSet<>();
-
-		void add(CollectionReport round) {
-			downloads++;
-			vehicles += round.vehicles();
-			recorded += round.recorded();
-			duplicates += round.duplicates();
-			unknownTrips.addAll(round.unknownTrips());
-		}
 	}
 }

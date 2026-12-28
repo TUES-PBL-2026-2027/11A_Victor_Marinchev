@@ -137,4 +137,4 @@ kubernetes.io/docs, docs.docker.com, docs.github.com/actions.
 
 ## Progress
 Steps 1–12 done (9: demo data 21–28.12 in the JAR, not in the image; 12: deployed from CI on 28.12).
-Step 13 in 7 parts, a commit each: 1 documents, 2 small clean-ups – done; next: 3 refactors. See docs/STATUS.md
+Step 13 in 7 parts, a commit each: 1 documents, 2 clean-ups, 3 refactors – done; next: 4 tests. See docs/STATUS.md

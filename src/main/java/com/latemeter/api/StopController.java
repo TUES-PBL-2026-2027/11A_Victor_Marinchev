@@ -103,7 +103,7 @@ public class StopController {
 			@RequestParam(name = "from", required = false) String from,
 			@RequestParam(name = "to", required = false) String to) {
 		Stop stop = findStop(stopId);
-		LineKey line = trackedLines.find(type, number).orElseThrow(() -> new ApiException(ErrorCode.UNKNOWN_LINE));
+		LineKey line = PathParameters.line(trackedLines, type, number);
 		LocalTime scheduled = RequestParameters.clockTime(time, "time");
 		LocalDate today = LocalDate.now(clock);
 		DayType chosenDayType = RequestParameters.dayType(dayType, calendar.dayTypeOf(today));
