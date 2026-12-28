@@ -6,3 +6,6 @@
 !pom.xml
 !.mvn/wrapper/maven-wrapper.properties
 !src/main/
+# The demo recording (12 MB) is for java -jar on a laptop; the containers collect live. Without it
+# a code change does not send 12 MB more to the registry and to every deployment.
+src/main/resources/demo/

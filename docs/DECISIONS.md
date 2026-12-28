@@ -987,3 +987,57 @@ Check on port 8081 in a temporary schema (dropped afterwards), demo mode with th
   web pods one by one, the collector by Recreate.
 - **`kubectl --context docker-desktop`** in every step, so that a deploy never goes to another cluster
   of the same kubeconfig.
+
+## 2026-12-28 – Step 9: the demo data
+- **The whole recording: Monday 21 December 12:38 to Monday 28 December 12:30, 182 files (10.9 MB),
+  and only `gtfs-2026-12-28.zip` (1.1 MB); 12 MB in `src/main/resources/demo/`.** 22–27 December are
+  full days (the longest pause 35 s, under the 60 s that loses an arrival); the 21st has a gap of 67
+  minutes (13:16–14:23) and the 28th ends at 12:30. Rejected: "3 weekdays + 2 weekend days". Reason:
+  by the timetable, 24–28 December all ran the weekend services, so the recording has only two full
+  weekdays (22, 23) and the afternoon of the 21st; leaving out a day saves about 1.2 MB and costs days
+  of data. Only the newest timetable is imported, so the other seven would be dead weight: its trips
+  and stop times are the same as on 22 December, it still lists the past dates, and every recorded
+  trip is in it.
+- **What the demo shows:** "today" is 28 December, a weekend by the timetable, so the page opens on
+  weekends: 99.7% of the realistic-timetable rows have 3–5 days. Weekdays: 48.5%, because the trips
+  before about 12:30 have only 22 and 23 December (`FEW_DATA`), the afternoon and evening ones 3 days
+  (about 93%). Rejected: recording another weekday (the first regular one is 4 January 2027), whose new
+  timetable might give the trips new ids and lose the December positions. The README says so.
+- **The demo data is not in the Docker image (`.dockerignore`).** The containers collect live; with it,
+  every code change would send a 12 MB layer to GHCR and to each deployment. `DeploymentFilesTest`
+  checks the rule; the JAR (41 MB) still has it, for `java -jar`.
+- **`DemoRecordingTest` checks the data in the JAR:** at most 25 MB, one timetable, 182 files, the
+  import window 20–28 December, "today" = 28 December with the weekend timetable.
+
+Check with the README command (`--spring.profiles.active=demo --server.port=8081`, schema
+`latemeter_demo` of the Compose database):
+
+| Question | Result |
+|---|---|
+| First start | import 20 s, replay 154 s: 39,566 downloads, 228,947 arrivals, 0 unknown trips |
+| Against the live collection | the same count on 22, 24, 26, 27 and 28 December; +64 on the 23rd, +4 on the 25th |
+| Second start | 0 new arrivals (228,950 already stored), 132 s |
+| Defaults | WEEKEND, 1–28 December, median |
+| Stop 1806 (id 204) | weekend 169 trips OK; weekday 143 OK and 127 FEW_DATA |
+| Ranking, heat map, history | 9 lines OK; tram 20 segments; trolleybus 5 at 10:04, five days |
+
+## 2026-12-28 – Heat map limits checked on nine days
+- **The limits stay 15 / 45 / 90 s (blue under −30).** Checked again on all collected data (19–28
+  December, read only): 16,751 segment-hour cells with at least 3 arrivals (was 6,734), a median of 15
+  arrivals per cell. Added delay = (actual at N − actual at N−1) − (scheduled at N − scheduled at N−1) of
+  the same trip and day, neighbours only (without the segments across a stop that is never measured).
+  The medians: p50 +2 s, p75 +20 s, p95 +52 s, p99 +80 s (were +10, +30, +63, +105).
+
+  | Limits (s) | blue | green | yellow | orange | red |
+  |---|---|---|---|---|---|
+  | 0 / 30 / 60 | 8.0% | 41.5% | 37.3% | 10.2% | 3.1% (511 cells) |
+  | **15 / 45 / 90 (kept)** | 8.0% | 64.9% | 20.7% | 5.9% | 0.6% (102) |
+  | 15 / 60 / 120 | 8.0% | 64.9% | 24.1% | 2.8% | 0.3% (43) |
+  | 30 / 60 / 90 | 8.0% | 78.8% | 10.2% | 2.4% | 0.6% |
+
+  Weekdays alone: 62 / 23 / 6.6 / 1.0% (green / yellow / orange / red); weekends 68 / 18 / 5 / 0.2%;
+  only cells with at least 10 arrivals: 65 / 21 / 6 / 0.6%. Reason to keep them: green is still the
+  majority and red marks a few places that lose time every day (pl. Ruski pametnik → bul. Praga on
+  trolleybuses 5 and 7, 7 hours each; tram 20 around ul. Oborishte; bus 604 to Orlov most). The lower
+  medians come mostly from the lighter holiday traffic of 24–28 December; limits fitted to them would be
+  too low for a normal week. 30 / 60 / x would make four fifths of the map green.

@@ -50,7 +50,8 @@ The database and the application run in separate containers. The database is the
 `postgres:17` image. The application's image is built by the `Dockerfile` in two stages: the JDK and
 the Maven Wrapper build the JAR, and only the JRE and the JAR, in layers, go into the image, which runs
 as the user `latemeter`, not root. `.dockerignore` lets only `pom.xml`, the wrapper and `src/main`
-into the build, so `.git`, `.env`, `target/` and the recordings never reach the image.
+into the build, without the demo recording, so `.git`, `.env`, `target/` and the recordings never
+reach the image.
 
 ```sh
 cp .env.example .env          # then set POSTGRES_PASSWORD in .env
@@ -113,14 +114,22 @@ the next 30 days, so that the trips of the first recorded days are known:
 ```sh
 docker compose up -d postgres
 ./mvnw package
-java -jar target/latemeter-0.0.1-SNAPSHOT.jar --spring.profiles.active=demo
+java -jar target/latemeter-0.0.1-SNAPSHOT.jar --spring.profiles.active=demo --server.port=8081
 ```
 
-When the log says `Demo ready`, open http://localhost:8080. The demo uses its own database
-schema, `latemeter_demo`, so it never mixes with the collected data. Starting it again
-stores nothing new.
+When the log says `Demo ready` (after about 3 minutes), open http://localhost:8081. The demo uses
+its own database schema, `latemeter_demo`, so it never mixes with the collected data. Starting it
+again stores nothing new. Port 8081 leaves 8080 to a normal copy, such as the one of Docker Compose.
 
-The recording in `src/main/resources/demo/` was made by the application itself:
+The recording in `src/main/resources/demo/` (12 MB) covers Monday 21 December 2026 from 12:38 to
+Monday 28 December 12:30, with one gap on the 21st (13:16–14:23), and the timetable saved on the 28th.
+"Today" is 28 December, which ran the weekend timetable, as did 24–27 December; so the page opens on
+weekends, where nearly every trip has 4–5 days. The weekdays are only the 21st (afternoon), 22nd and
+23rd: in the weekday realistic timetable a trip before about 12:30 has only 2 days and is shown as
+"few data" (`FEW_DATA`), while the afternoon and evening trips have 3. The recording is not part of
+the Docker image (`.dockerignore`): the containers collect live.
+
+The recording was made by the application itself:
 
 ```sh
 java -jar target/latemeter-0.0.1-SNAPSHOT.jar --latemeter.record.enabled=true

@@ -1,7 +1,7 @@
 # LateMeter – status
-Last updated: 2026-12-28, step 12 (containers, Kubernetes, CI/CD): the settings for running
-several copies of the program, the program in Docker, CI that tests it and publishes its image, the
-program on Kubernetes, and its automatic deployment
+Last updated: 2026-12-28, step 9: the recorded week inside the program for the demo (before it, step
+12: the program in Docker, CI that tests and publishes it, the program on Kubernetes and its
+automatic deployment)
 
 The program keeps the official timetable of nine lines up to date in its database.
 It also records when the vehicles of these lines reach their stops, and it can compute
@@ -165,8 +165,18 @@ imports the timetables that ran on the recorded days, so a recording of several 
 if the timetable changed in between (for example to the holiday one). It uses a
 database schema of its own and never touches the collected data. Try it with a recording of
 your own: `java -jar target/latemeter-0.0.1-SNAPSHOT.jar --spring.profiles.active=demo
---latemeter.demo.recording=file:recordings/`; the log says "Demo ready" after a few seconds.
-The recording of several days (up to about 25 MB) still has to be chosen and put into the program.
+--latemeter.demo.recording=file:recordings/`.
+The program carries a recording of a whole week, 21 December (from 12:38) to 28 December (until
+12:30), 12 MB, so `java -jar target/latemeter-0.0.1-SNAPSHOT.jar --spring.profiles.active=demo
+--server.port=8081` shows it at `http://localhost:8081` after about 3 minutes. "Today" is 28
+December, a weekend by its timetable (as were 24–27 December), so the page opens on weekends, where
+almost every trip of the realistic timetable has 4–5 days. There are only two and a half weekdays,
+so a weekday trip before about 12:30 has 2 days and is marked "few data"; later ones have 3. Tried
+on 28 December with exactly that command: 228,947 arrivals from 39,566 downloads, none of an
+unknown trip; the default is weekends and 1–28 December; all nine lines are ranked; a trolleybus 5
+trip at stop 1806 shows its five weekend days. A second start stored nothing new. On four of the six
+full days the demo has exactly as many arrivals as the program collected live; on the other two, a
+few more (64 and 4).
 
 ### README
 The README explains what the program does, how to run it and the demo, the layers and the two
@@ -219,7 +229,7 @@ marked inactive instead of deleted, so the history is kept. Try it against the
 real database with `docker compose up -d postgres`, then `./mvnw verify -Pit`.
 
 ### Automated tests
-`./mvnw test` runs 329 tests in a few seconds, without a database or internet
+`./mvnw test` runs 331 tests in a few seconds, without a database or internet
 access once the libraries are downloaded. They also check that the Bulgarian and the
 English texts of the page have the same entries, that every code the API can return
 has a translation, that every file the page loads is part of the program, each library
@@ -244,10 +254,8 @@ cluster (a self-hosted runner) puts exactly that image on Kubernetes: the two we
 one by one and the collector after them, and the run ends with the list of pods. The database
 password comes from a secret kept by GitHub for this step only. Tried on 28 December on this computer
 exactly as the helper will run it, with the image of the last commit: the pods were replaced in under
-a minute, the data stayed and the password file was deleted at the end. The helper itself still has to
-be installed and the first run done on GitHub.
+a minute, the data stayed and the password file was deleted at the end. The first real run on GitHub,
+after the push of 28 December, passed, and the cluster has run that commit's image since.
 
 ## Not yet implemented
-- The demo recording inside the program: several recorded days, chosen when the recording ends (step 9)
-- The first automatic deployment on GitHub, after the runner is installed (step 12)
 - Final review and preparation for the defence (step 13)

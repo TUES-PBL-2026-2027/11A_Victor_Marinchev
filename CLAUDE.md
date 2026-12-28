@@ -75,7 +75,7 @@ kubernetes.io/docs, docs.docker.com, docs.github.com/actions.
 - Demo profile (step 9): schema `latemeter_demo`; the whole recording is replayed at startup;
   Clock fixed at the last snapshot (with a test); imports the newest saved GTFS, with the import
   window = the recorded days (from the day before the first), not today + 7 (with a test). Demo
-  data in the repo at most ~25 MB (several days), chosen after the recording.
+  data in the repo at most ~25 MB: 21.12 12:38–28.12 12:30 + gtfs-2026-12-28.zip (12 MB); not in the image.
 - API (step 7): query parameters are read as text by `RequestParameters`; blank = missing.
   Wrong path → 404 UNKNOWN_LINE/UNKNOWN_STOP (another path under /api/: UNKNOWN_PATH); wrong
   query → 400 INVALID_PARAMETER (with the parameter's name) or INVALID_PERIOD. Defaults: 28 days
@@ -135,5 +135,5 @@ kubernetes.io/docs, docs.docker.com, docs.github.com/actions.
   No session details – the code history is in Git.
 
 ## Progress
-Steps 1–11 done (9: demo data after the recording). Now 12 – ВОТ: settings, Docker, CI with GHCR,
-Kubernetes, deploy job done; left: the runner and its first run on GitHub. Then 13 – final review, defence. Details: docs/STATUS.md
+Steps 1–12 done (9: demo data 21–28.12 in the JAR, not in the image; 12: deployed from CI on 28.12).
+Next: 13 – final review, defence. Details: docs/STATUS.md

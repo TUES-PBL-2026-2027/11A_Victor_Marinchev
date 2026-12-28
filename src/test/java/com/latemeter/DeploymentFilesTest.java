@@ -49,10 +49,13 @@ class DeploymentFilesTest {
 
 		assertEquals("*", rules.getFirst(), "everything out, then only what the build needs");
 		for (String rule : rules.stream().filter(line -> line.startsWith("!")).toList()) {
-			for (String secretOrJunk : List.of(".env", ".git", "target", "recordings", "src/test", ".jar")) {
+			for (String secretOrJunk : List.of(".env", ".git", "target", "recordings", "src/test", ".jar", "demo")) {
 				assertFalse(rule.contains(secretOrJunk), rule + " lets " + secretOrJunk + " into the image");
 			}
 		}
+		// The last matching rule wins: the demo recording goes out again after src/main/ came in.
+		assertTrue(rules.indexOf("src/main/resources/demo/") > rules.indexOf("!src/main/"),
+				"the 12 MB demo recording stays out of the image");
 	}
 
 	@Test
