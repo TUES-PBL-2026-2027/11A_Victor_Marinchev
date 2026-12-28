@@ -198,7 +198,7 @@ class DelayStatisticsServiceTest {
 
 		for (DayType dayType : DayType.values()) {
 			assertTrue(statistics.hours(dayType).stream()
-					.allMatch(h -> h.estimate().equals(notEnough(0)) && h.coverage().equals(Coverage.NONE)));
+					.allMatch(h -> h.estimate().equals(notEnough(0)) && h.coverage().equals(new Coverage(0, 0))));
 		}
 	}
 

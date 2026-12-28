@@ -14,10 +14,13 @@ import org.junit.jupiter.api.Test;
 
 import com.latemeter.data.feed.RealtimeFeed;
 import com.latemeter.data.feed.RealtimeFeedException;
-import com.latemeter.service.ArrivalCollector;
+import com.latemeter.model.ServiceTime;
 import com.latemeter.service.CollectionFixture;
 
 class CollectionSchedulerTest {
+
+	// Only for the summary in the log.
+	private static final Clock CLOCK = Clock.fixed(CollectionFixture.at("08:00:00"), ServiceTime.SOFIA);
 
 	private final CollectionFixture fixture = new CollectionFixture()
 			.addTrip("T1", "A 08:00:00", "B 08:05:00", "C 08:10:00");
@@ -34,8 +37,8 @@ class CollectionSchedulerTest {
 				},
 				() -> List.of(heading("T1", "C", "08:06:45"))));
 		CollectionScheduler scheduler = new CollectionScheduler(
-				new ArrivalCollector(() -> rounds.remove().fetch(), fixture.detector, fixture.observations),
-				Clock.systemUTC(), true);
+				fixture.collector(() -> rounds.remove().fetch()),
+				CLOCK, true);
 
 		while (!rounds.isEmpty()) {
 			scheduler.collect();
@@ -47,10 +50,10 @@ class CollectionSchedulerTest {
 	@Test
 	void turnedOffItNeverDownloads() {
 		AtomicInteger downloads = new AtomicInteger();
-		CollectionScheduler scheduler = new CollectionScheduler(new ArrivalCollector(() -> {
+		CollectionScheduler scheduler = new CollectionScheduler(fixture.collector(() -> {
 			downloads.incrementAndGet();
 			return List.of(heading("T1", "B", "08:06:00"));
-		}, fixture.detector, fixture.observations), Clock.systemUTC(), false);
+		}), CLOCK, false);
 
 		scheduler.collect();
 		scheduler.collect();

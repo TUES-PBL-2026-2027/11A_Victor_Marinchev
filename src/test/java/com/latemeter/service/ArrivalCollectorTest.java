@@ -59,9 +59,9 @@ class ArrivalCollectorTest {
 	@Test
 	void failedDownloadIsReportedAsAServiceExceptionWithTheSameMessageAndCause() {
 		IOException timeout = new IOException("timeout");
-		ArrivalCollector collector = new ArrivalCollector(() -> {
+		ArrivalCollector collector = fixture.collector(() -> {
 			throw new RealtimeFeedException("No connection", timeout);
-		}, fixture.detector, fixture.observations);
+		});
 
 		FeedUnavailableException e = assertThrows(FeedUnavailableException.class, collector::collect);
 
@@ -100,8 +100,7 @@ class ArrivalCollectorTest {
 			ArrivalCollector collector = new ArrivalCollector(() -> List.of(heading("T1", "C", "08:06:15")),
 					fixture.detector, fixture.observations,
 					Optional.of(recordingService(folder.resolve("timetables"), recorder)));
-			new ArrivalCollector(() -> List.of(heading("T1", "B", "08:06:00")), fixture.detector,
-					fixture.observations).collect();
+			fixture.collector(() -> List.of(heading("T1", "B", "08:06:00"))).collect();
 
 			assertThrows(UncheckedIOException.class, collector::collect);
 		}
@@ -115,6 +114,6 @@ class ArrivalCollectorTest {
 	}
 
 	private CollectionReport collect(VehicleSnapshot snapshot) {
-		return new ArrivalCollector(() -> List.of(snapshot), fixture.detector, fixture.observations).collect();
+		return fixture.collector(() -> List.of(snapshot)).collect();
 	}
 }

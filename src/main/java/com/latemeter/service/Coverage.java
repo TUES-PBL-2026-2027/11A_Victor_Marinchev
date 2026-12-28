@@ -16,8 +16,6 @@ import com.latemeter.model.ArrivalObservation;
  */
 public record Coverage(int trips, int days) {
 
-	public static final Coverage NONE = new Coverage(0, 0);
-
 	public Coverage {
 		if (trips < 0 || days < 0 || days > trips) {
 			throw new IllegalArgumentException("Invalid coverage: " + trips + " trips on " + days + " days");

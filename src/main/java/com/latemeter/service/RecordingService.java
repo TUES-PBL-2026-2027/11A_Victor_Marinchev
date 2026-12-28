@@ -74,7 +74,7 @@ public class RecordingService {
 	 * @throws InvalidScheduleException if the download fails; the saved timetable stays in use
 	 * @throws UncheckedIOException     if the folder cannot be written
 	 */
-	public Optional<ArchivedTimetable> saveTimetableIfDue() {
+	Optional<ArchivedTimetable> saveTimetableIfDue() {
 		if (!archiveRead) {
 			timetable = timetables.newest().orElse(null);
 			archiveRead = true;

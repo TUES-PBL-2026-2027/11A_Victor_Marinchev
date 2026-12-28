@@ -4,7 +4,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
+import com.latemeter.data.feed.RealtimeFeed;
 import com.latemeter.data.repository.inmemory.InMemoryArrivalObservationRepository;
 import com.latemeter.data.repository.inmemory.InMemoryDatabase;
 import com.latemeter.data.repository.inmemory.InMemoryRouteRepository;
@@ -56,6 +58,15 @@ public final class CollectionFixture {
 		}
 		stopTimes.upsertAll(times);
 		return this;
+	}
+
+	/** A collector of this timetable that does not record for the demo. */
+	public ArrivalCollector collector(RealtimeFeed feed) {
+		return collector(feed, detector);
+	}
+
+	public ArrivalCollector collector(RealtimeFeed feed, ArrivalDetector detector) {
+		return new ArrivalCollector(feed, detector, observations, Optional.empty());
 	}
 
 	/** As after a restart: no vehicles in memory, the same database. */

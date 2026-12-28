@@ -296,15 +296,13 @@ public abstract class RepositoryContract {
 	}
 
 	@Test
-	void stopTimesAreUpsertedAndFoundByTripAndSequence() {
+	void stopTimeOfTheSameTripAndSequenceIsUpdated() {
 		Fixture f = fixture();
+		StopTime changed = new StopTime(f.trip().id(), 0, f.stop().id(), ServiceTime.parse("25:20:00"));
 
-		repos.stopTimes().upsertAll(List.of(new StopTime(f.trip().id(), 0, f.stop().id(),
-				ServiceTime.parse("25:20:00"))));
+		repos.stopTimes().upsertAll(List.of(changed));
 
-		assertEquals(ServiceTime.parse("25:20:00"),
-				repos.stopTimes().find(f.trip().id(), 0).orElseThrow().scheduledArrival());
-		assertTrue(repos.stopTimes().find(f.trip().id(), 99).isEmpty());
+		assertEquals(List.of(changed), repos.stopTimes().findByTrips(Set.of(f.trip().id())));
 	}
 
 	@Test

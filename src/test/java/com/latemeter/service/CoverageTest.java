@@ -28,7 +28,7 @@ class CoverageTest {
 
 	@Test
 	void noObservationsIsNone() {
-		assertEquals(Coverage.NONE, Coverage.of(List.of()));
+		assertEquals(new Coverage(0, 0), Coverage.of(List.of()));
 	}
 
 	@Test

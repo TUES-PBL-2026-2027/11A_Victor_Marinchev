@@ -2,7 +2,6 @@ package com.latemeter.data.repository;
 
 import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 import com.latemeter.model.DayType;
@@ -13,8 +12,6 @@ public interface StopTimeRepository {
 
 	/** An existing time for the same trip and stop sequence is updated. */
 	void upsertAll(Collection<StopTime> stopTimes);
-
-	Optional<StopTime> find(int tripId, int stopSequence);
 
 	/** Ordered by trip and stop sequence. */
 	List<StopTime> findByTrips(Set<Integer> tripIds);

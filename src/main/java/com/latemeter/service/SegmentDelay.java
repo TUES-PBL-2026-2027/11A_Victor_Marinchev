@@ -20,11 +20,6 @@ public record SegmentDelay(Stop from, Stop via, Stop to, List<HourlyDelay> hours
 		hours = List.copyOf(hours);
 	}
 
-	/** Between two neighbouring stops. */
-	public SegmentDelay(Stop from, Stop to, List<HourlyDelay> hours) {
-		this(from, null, to, hours);
-	}
-
 	/** How many places along the route it covers: 1, or 2 across a stop. */
 	public int length() {
 		return via == null ? 1 : 2;

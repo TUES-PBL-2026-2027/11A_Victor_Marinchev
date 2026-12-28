@@ -1048,3 +1048,21 @@ Check with the README command (`--spring.profiles.active=demo --server.port=8081
   trolleybuses 5 and 7, 7 hours each; tram 20 around ul. Oborishte; bus 604 to Orlov most). The lower
   medians come mostly from the lighter holiday traffic of 24–28 December; limits fitted to them would be
   too low for a normal week. 30 / 60 / x would make four fifths of the map green.
+
+## 2026-12-28 – Step 13: clean-up of the code
+- **Removed code that only tests used:** `StopTimeRepository.find` (with its SQL), `Coverage.NONE` and the
+  shorter constructors of `ArrivalCollector`, `RealisticArrival` and `SegmentDelay`; the tests build the
+  full form. `RecordingService.saveTimetableIfDue` is package-private. Reason: code that production never
+  runs still has to be read and kept in step.
+- **No empty catch block:** a temporary file that cannot be deleted is logged as a warning. It is still
+  not thrown: from a `finally` it would hide the error that matters.
+- **A broken line of a recording is bad input, not a bug:** `RecordedDownload` rejects a missing field with
+  `IllegalArgumentException`, and `RecordingReader` no longer catches `NullPointerException`, which would
+  also hide a real bug. A test covers the JSON `null`, `{}` and each missing field.
+- **Named constants** for the seconds of an hour and a day in `ServiceTime` and for the GTFS route types.
+- **`@EnableScheduling` and the settings are turned on in `ApplicationConfig`,** not in the import's
+  configuration, because the collection uses them too.
+- **Kept on purpose:** `Optional<RecordingService>` in `ArrivalCollector` (the recording is either on or
+  off for the whole run; Spring gives an empty Optional when its bean is absent, and there is no null to
+  check); `LineRankingService` and `ArrivalDetector` take the tracked lines as a plain collection, which
+  their tests can build without Spring.

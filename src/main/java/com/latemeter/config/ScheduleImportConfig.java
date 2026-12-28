@@ -2,11 +2,9 @@ package com.latemeter.config;
 
 import java.time.Clock;
 
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
-import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.transaction.support.TransactionOperations;
 
 import com.latemeter.data.feed.GtfsZipScheduleSource;
@@ -22,8 +20,6 @@ import com.latemeter.service.ServiceCalendar;
 
 /** Creates the objects that need settings, so that the other layers do not depend on config. */
 @Configuration(proxyBeanMethods = false)
-@EnableScheduling
-@EnableConfigurationProperties(LateMeterProperties.class)
 public class ScheduleImportConfig {
 
 	/** In the demo, DemoConfig gives a clock fixed at the end of the recording. */

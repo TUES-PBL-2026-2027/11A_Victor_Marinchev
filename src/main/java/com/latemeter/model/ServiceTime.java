@@ -25,8 +25,13 @@ public record ServiceTime(int secondsOfDay) implements Comparable<ServiceTime> {
 	 */
 	public static final ZoneId SOFIA = ZoneId.of("Europe/Sofia");
 
+	private static final int SECONDS_PER_MINUTE = 60;
+	private static final int SECONDS_PER_HOUR = 60 * SECONDS_PER_MINUTE;
+	private static final int HOURS_PER_DAY = 24;
+	private static final int SECONDS_PER_DAY = HOURS_PER_DAY * SECONDS_PER_HOUR;
+
 	/** 47:59:59, the same limit as the CHECK on stop_times.scheduled_arrival_sec. */
-	public static final int MAX_SECONDS = 48 * 3600 - 1;
+	public static final int MAX_SECONDS = 2 * SECONDS_PER_DAY - 1;
 
 	private static final Pattern FORMAT = Pattern.compile("(\\d{1,2}):([0-5]\\d):([0-5]\\d)");
 
@@ -51,7 +56,7 @@ public record ServiceTime(int secondsOfDay) implements Comparable<ServiceTime> {
 		int hours = Integer.parseInt(m.group(1));
 		int minutes = Integer.parseInt(m.group(2));
 		int seconds = Integer.parseInt(m.group(3));
-		return new ServiceTime(hours * 3600 + minutes * 60 + seconds);
+		return new ServiceTime(hours * SECONDS_PER_HOUR + minutes * SECONDS_PER_MINUTE + seconds);
 	}
 
 	/**
@@ -84,12 +89,12 @@ public record ServiceTime(int secondsOfDay) implements Comparable<ServiceTime> {
 	 * service day, so its day type does not change.
 	 */
 	public int clockHour() {
-		return secondsOfDay / 3600 % 24;
+		return secondsOfDay / SECONDS_PER_HOUR % HOURS_PER_DAY;
 	}
 
 	/** The time on the clock, as the passenger reads it: 25:10 is 01:10. */
 	public LocalTime clockTime() {
-		return LocalTime.ofSecondOfDay(secondsOfDay % (24 * 3600));
+		return LocalTime.ofSecondOfDay(secondsOfDay % SECONDS_PER_DAY);
 	}
 
 	@Override
@@ -100,6 +105,7 @@ public record ServiceTime(int secondsOfDay) implements Comparable<ServiceTime> {
 	/** In the GTFS format, e.g. "25:10:00". */
 	@Override
 	public String toString() {
-		return String.format("%02d:%02d:%02d", secondsOfDay / 3600, secondsOfDay / 60 % 60, secondsOfDay % 60);
+		return String.format("%02d:%02d:%02d", secondsOfDay / SECONDS_PER_HOUR,
+				secondsOfDay / SECONDS_PER_MINUTE % SECONDS_PER_MINUTE, secondsOfDay % SECONDS_PER_MINUTE);
 	}
 }

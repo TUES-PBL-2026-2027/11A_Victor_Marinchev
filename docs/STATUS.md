@@ -1,6 +1,6 @@
 # LateMeter – status
 Last updated: 2026-12-28. Steps 1–12 are done; step 13, the final review and the defence, is under
-way. The newest change: the final review of the documents.
+way. The newest change: a clean-up of the code, which the program does not notice.
 
 The program keeps the official timetable of nine lines up to date in its database.
 It also records when the vehicles of these lines reach their stops, and it can compute
@@ -241,7 +241,7 @@ a minute, the data stayed and the password file was deleted at the end. The firs
 after the push of 28 December, passed, and the cluster has run that commit's image since.
 
 ### Automated tests
-`./mvnw test` runs 331 tests in a few seconds, without a database or internet
+`./mvnw test` runs 335 tests in a few seconds, without a database or internet
 access once the libraries are downloaded. They also check that the Bulgarian and the
 English texts of the page have the same entries, that every code the API can return
 has a translation, that every file the page loads is part of the program, each library
@@ -261,5 +261,5 @@ for more than a minute, such as НДК), and credits ЦГМ (CC BY 4.0), Chart.j
 rejected and why.
 
 ## Not yet implemented
-- Final review and preparation for the defence (step 13): clean-up of the code, more tests of
-  wrong input, the commit in the deployment's history, the defence script.
+- Final review and preparation for the defence (step 13): simpler code in a few long classes, more
+  tests of wrong input, the commit in the deployment's history, the defence script.

@@ -2,7 +2,6 @@ package com.latemeter.data.feed;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Objects;
 
 import com.latemeter.model.VehicleSnapshot;
 
@@ -15,7 +14,11 @@ import com.latemeter.model.VehicleSnapshot;
 public record RecordedDownload(Instant downloadedAt, List<VehicleSnapshot> vehicles) {
 
 	public RecordedDownload {
-		Objects.requireNonNull(downloadedAt, "downloadedAt");
+		// IllegalArgumentException, not NullPointerException: a line of a file without a field is bad
+		// input, which RecordingReader reports with the file and the line.
+		if (downloadedAt == null || vehicles == null) {
+			throw new IllegalArgumentException("A download needs downloadedAt and vehicles");
+		}
 		vehicles = List.copyOf(vehicles);
 	}
 }

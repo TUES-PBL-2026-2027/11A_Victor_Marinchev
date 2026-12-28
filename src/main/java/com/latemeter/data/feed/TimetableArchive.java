@@ -13,8 +13,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /** Reduced timetables in a folder, one per day of publication: gtfs-2026-12-22.zip. */
 public final class TimetableArchive {
+
+	private static final Logger log = LoggerFactory.getLogger(TimetableArchive.class);
 
 	private static final Pattern FILE_NAME = Pattern.compile("gtfs-(\\d{4}-\\d{2}-\\d{2})\\.zip");
 
@@ -88,7 +93,9 @@ public final class TimetableArchive {
 			Files.deleteIfExists(file);
 		}
 		catch (IOException e) {
-			// A leftover .tmp file is harmless; the original error matters more.
+			// Logged, not thrown: a leftover .tmp file is harmless, and from the finally block of
+			// save() an exception here would hide the error that matters.
+			log.warn("Cannot delete the temporary file {}: {}", file, e.toString());
 		}
 	}
 }

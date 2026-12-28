@@ -27,10 +27,6 @@ public record RealisticArrival(LineKey line, String headsign, ServiceTime schedu
 		}
 	}
 
-	public RealisticArrival(LineKey line, String headsign, ServiceTime scheduled, DelayEstimate estimate) {
-		this(line, headsign, scheduled, estimate, null);
-	}
-
 	/**
 	 * The time on the clock, empty with NOT_ENOUGH_DATA. It wraps around midnight: 25:10
 	 * with a 3-minute delay is 01:13, and 00:01 one minute early is 00:00.

@@ -52,7 +52,7 @@ class LineRankingServiceTest {
 		assertEquals(List.of(
 				new RankedLine(TRAM_5, ok(3, min(2)), new Coverage(3, 3)),
 				new RankedLine(TROLLEYBUS_5, ok(4, min(3)), new Coverage(4, 4)),
-				new RankedLine(TRAM_11, notEnough(0), Coverage.NONE),
+				new RankedLine(TRAM_11, notEnough(0), new Coverage(0, 0)),
 				new RankedLine(BUS_604, notEnough(2), new Coverage(2, 2))), ranking);
 	}
 
@@ -120,7 +120,7 @@ class LineRankingServiceTest {
 		f.arrived(tram, MON.minusDays(1), "08:30:00"); // the Sunday before
 
 		assertEquals(List.of(new RankedLine(TRAM_5, ok(3, min(1)), new Coverage(3, 3))), service(TRAM_5).rank(WEEK));
-		assertEquals(List.of(new RankedLine(TRAM_5, notEnough(0), Coverage.NONE)),
+		assertEquals(List.of(new RankedLine(TRAM_5, notEnough(0), new Coverage(0, 0))),
 				service(TRAM_5).rank(new DateRange(SAT.plusDays(7), SUN.plusDays(7))));
 	}
 

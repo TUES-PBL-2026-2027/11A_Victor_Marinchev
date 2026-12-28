@@ -20,6 +20,9 @@ public class DemoReplayRunner {
 
 	private static final Logger log = LoggerFactory.getLogger(DemoReplayRunner.class);
 
+	/** The time is logged to a tenth of a second, e.g. "154.3 s". */
+	private static final int MILLIS_PER_TENTH = 100;
+
 	private final DemoReplayService replay;
 
 	public DemoReplayRunner(DemoReplayService replay) {
@@ -33,9 +36,10 @@ public class DemoReplayRunner {
 		// Not the Clock bean: in the demo it stands still at the end of the recording.
 		long start = System.nanoTime();
 		ReplayReport report = replay.replay();
+		Duration took = Duration.ofNanos(System.nanoTime() - start);
 		log.info("Demo ready in {} s: {} downloads, {} vehicle positions on the tracked lines, {} arrivals stored, "
 				+ "{} already stored before, {} unknown trips skipped",
-				String.format(Locale.ROOT, "%.1f", Duration.ofNanos(System.nanoTime() - start).toMillis() / 1000.0),
+				String.format(Locale.ROOT, "%d.%d", took.toSeconds(), took.toMillisPart() / MILLIS_PER_TENTH),
 				report.downloads(), report.vehicles(),
 				report.recorded(), report.duplicates(), report.unknownTrips());
 		if (report.unknownTrips() > 0) {

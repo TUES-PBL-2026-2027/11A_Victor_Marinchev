@@ -17,10 +17,6 @@ public class ArrivalCollector {
 	private final ArrivalObservationRepository observations;
 	private final Optional<RecordingService> recording;
 
-	public ArrivalCollector(RealtimeFeed feed, ArrivalDetector detector, ArrivalObservationRepository observations) {
-		this(feed, detector, observations, Optional.empty());
-	}
-
 	/** @param recording present when latemeter.record.enabled is true */
 	public ArrivalCollector(RealtimeFeed feed, ArrivalDetector detector, ArrivalObservationRepository observations,
 			Optional<RecordingService> recording) {

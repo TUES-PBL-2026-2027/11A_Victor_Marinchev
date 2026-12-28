@@ -97,7 +97,8 @@ public final class AnalysisFixture {
 	}
 
 	public void arrived(Trip trip, int stopSequence, LocalDate serviceDate, String clock) {
-		StopTime stopTime = stopTimes.find(trip.id(), stopSequence).orElseThrow();
+		StopTime stopTime = stopTimes.findByTrips(Set.of(trip.id())).stream()
+				.filter(time -> time.stopSequence() == stopSequence).findFirst().orElseThrow();
 		observations.save(new ArrivalObservation(null, trip.id(), stopSequence, serviceDate,
 				stopTime.scheduledArrival(), ServiceTime.parse(clock).toInstant(serviceDate)));
 	}

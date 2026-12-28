@@ -12,6 +12,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -348,6 +349,7 @@ class ScheduleImportServiceTest {
 	}
 
 	private ServiceTime arrival(String gtfsTripId, int stopSequence) {
-		return stopTimes.find(trip(gtfsTripId).id(), stopSequence).orElseThrow().scheduledArrival();
+		return stopTimes.findByTrips(Set.of(trip(gtfsTripId).id())).stream()
+				.filter(time -> time.stopSequence() == stopSequence).findFirst().orElseThrow().scheduledArrival();
 	}
 }

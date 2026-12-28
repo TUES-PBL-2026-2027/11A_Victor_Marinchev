@@ -3,7 +3,6 @@ package com.latemeter.data.repository.inmemory;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 import com.latemeter.data.repository.StopTimeRepository;
@@ -32,11 +31,6 @@ public final class InMemoryStopTimeRepository implements StopTimeRepository {
 			}
 			db.stopTimes.put(new StopTimeKey(st.tripId(), st.stopSequence()), st);
 		}
-	}
-
-	@Override
-	public Optional<StopTime> find(int tripId, int stopSequence) {
-		return Optional.ofNullable(db.stopTimes.get(new StopTimeKey(tripId, stopSequence)));
 	}
 
 	@Override

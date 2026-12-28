@@ -30,6 +30,11 @@ public final class GtfsZipReducer {
 	/** Copied whole: small, and agency.txt names the source of the data. */
 	private static final List<String> WHOLE_FILES = List.of("agency.txt", "feed_info.txt");
 
+	/** For the files that no later file is filtered by: only their rows are copied. */
+	private static final Consumer<GtfsCsvReader> NO_IDS_NEEDED = row -> {
+		// Nothing to remember from a kept row.
+	};
+
 	private final Set<LineKey> trackedLines;
 
 	public GtfsZipReducer(Collection<LineKey> trackedLines) {
@@ -54,19 +59,17 @@ public final class GtfsZipReducer {
 			});
 			copy(zip, out, "stop_times.txt", row -> tripIds.contains(row.required("trip_id")),
 					row -> stopIds.add(row.required("stop_id")));
-			copy(zip, out, "stops.txt", row -> stopIds.contains(row.required("stop_id")), row -> {
-			});
-			copy(zip, out, "calendar_dates.txt", row -> serviceIds.contains(row.required("service_id")), row -> {
-			});
+			copy(zip, out, "stops.txt", row -> stopIds.contains(row.required("stop_id")), NO_IDS_NEEDED);
+			copy(zip, out, "calendar_dates.txt", row -> serviceIds.contains(row.required("service_id")),
+					NO_IDS_NEEDED);
 			// The import refuses calendar.txt; keeping it lets the demo refuse it the same way.
 			if (zip.getEntry("calendar.txt") != null) {
-				copy(zip, out, "calendar.txt", row -> serviceIds.contains(row.required("service_id")), row -> {
-				});
+				copy(zip, out, "calendar.txt", row -> serviceIds.contains(row.required("service_id")),
+						NO_IDS_NEEDED);
 			}
 			for (String fileName : WHOLE_FILES) {
 				if (zip.getEntry(fileName) != null) {
-					copy(zip, out, fileName, row -> true, row -> {
-					});
+					copy(zip, out, fileName, row -> true, NO_IDS_NEEDED);
 				}
 			}
 		}

@@ -44,14 +44,23 @@ public final class RecordingReader {
 				continue;
 			}
 			try {
-				downloads.add(json.readValue(lines[i], RecordedDownload.class));
+				downloads.add(download(lines[i]));
 			}
-			catch (JacksonException | IllegalArgumentException | NullPointerException e) {
+			catch (JacksonException | IllegalArgumentException e) {
 				throw new RealtimeFeedException("Line " + (i + 1) + " of " + file.getFilename() + " is not a download",
 						e);
 			}
 		}
 		return downloads;
+	}
+
+	private RecordedDownload download(String line) {
+		RecordedDownload download = json.readValue(line, RecordedDownload.class);
+		// The JSON literal null is read as no object at all.
+		if (download == null) {
+			throw new IllegalArgumentException("null instead of a download");
+		}
+		return download;
 	}
 
 	/**

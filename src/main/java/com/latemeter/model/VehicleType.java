@@ -6,6 +6,12 @@ import java.util.Optional;
 public enum VehicleType {
 	BUS, TROLLEYBUS, TRAM, METRO;
 
+	// The route_type values of the GTFS Schedule reference.
+	private static final int GTFS_TRAM = 0;
+	private static final int GTFS_SUBWAY = 1;
+	private static final int GTFS_BUS = 3;
+	private static final int GTFS_TROLLEYBUS = 11;
+
 	/**
 	 * These are the only route_type values in the Sofia feed (checked in December 2026).
 	 *
@@ -14,10 +20,10 @@ public enum VehicleType {
 	 */
 	public static Optional<VehicleType> fromGtfsRouteType(int routeType) {
 		return switch (routeType) {
-			case 0 -> Optional.of(TRAM);
-			case 1 -> Optional.of(METRO);
-			case 3 -> Optional.of(BUS);
-			case 11 -> Optional.of(TROLLEYBUS);
+			case GTFS_TRAM -> Optional.of(TRAM);
+			case GTFS_SUBWAY -> Optional.of(METRO);
+			case GTFS_BUS -> Optional.of(BUS);
+			case GTFS_TROLLEYBUS -> Optional.of(TROLLEYBUS);
 			default -> Optional.empty();
 		};
 	}

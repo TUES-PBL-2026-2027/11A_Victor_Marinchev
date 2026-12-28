@@ -85,7 +85,7 @@ class DemoReplayServiceTest {
 		};
 
 		ReplayReport report = new DemoReplayService(recording,
-				new ArrivalCollector(recording, fixture.detector, fixture.observations), counting).replay();
+				fixture.collector(recording), counting).replay();
 
 		assertEquals(DemoReplayService.DOWNLOADS_PER_TRANSACTION + 1, report.downloads());
 		assertEquals(2, transactions.get());
@@ -94,7 +94,7 @@ class DemoReplayServiceTest {
 	private ReplayReport replay(ArrivalDetector detector) {
 		RecordedFeed recording = new RecordedFeed(new RecordingReader(),
 				RecordingFiles.at(folder.toUri().toString()).snapshots());
-		return new DemoReplayService(recording, new ArrivalCollector(recording, detector, fixture.observations),
+		return new DemoReplayService(recording, fixture.collector(recording, detector),
 				TransactionOperations.withoutTransaction()).replay();
 	}
 

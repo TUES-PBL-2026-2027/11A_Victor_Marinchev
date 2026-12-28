@@ -18,7 +18,7 @@ class RouteDirectionTest {
 
 	@Test
 	void segmentsCoverTheRouteFromTheFirstStopToTheLast() {
-		List<SegmentDelay> segments = List.of(new SegmentDelay(a, b, List.of()), new SegmentDelay(b, c, d, List.of()));
+		List<SegmentDelay> segments = List.of(neighbours(a, b), new SegmentDelay(b, c, d, List.of()));
 
 		assertEquals(segments, new RouteDirection(1, List.of(a, b, c, d), segments).segments());
 	}
@@ -29,11 +29,15 @@ class RouteDirectionTest {
 
 		// A gap, a wrong stop in between, and a route that is not covered to its end.
 		assertThrows(IllegalArgumentException.class, () -> new RouteDirection(1, route,
-				List.of(new SegmentDelay(a, b, List.of()), new SegmentDelay(c, d, List.of()))));
+				List.of(neighbours(a, b), neighbours(c, d))));
 		assertThrows(IllegalArgumentException.class, () -> new RouteDirection(1, route,
-				List.of(new SegmentDelay(a, d, c, List.of()), new SegmentDelay(c, d, List.of()))));
+				List.of(new SegmentDelay(a, d, c, List.of()), neighbours(c, d))));
 		assertThrows(IllegalArgumentException.class, () -> new RouteDirection(1, route,
-				List.of(new SegmentDelay(a, b, List.of()), new SegmentDelay(b, c, List.of()))));
+				List.of(neighbours(a, b), neighbours(b, c))));
+	}
+
+	private static SegmentDelay neighbours(Stop from, Stop to) {
+		return new SegmentDelay(from, null, to, List.of());
 	}
 
 	private static Stop stop(int id, String name) {

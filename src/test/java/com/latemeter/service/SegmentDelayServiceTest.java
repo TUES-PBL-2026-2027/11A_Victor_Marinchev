@@ -67,7 +67,7 @@ class SegmentDelayServiceTest {
 		for (SegmentDelay segment : route.segments()) {
 			assertEquals(24, segment.hours().size());
 			for (int hour = 0; hour < 24; hour++) {
-				assertEquals(new HourlyDelay(hour, notEnough(0), Coverage.NONE), segment.hours().get(hour));
+				assertEquals(new HourlyDelay(hour, notEnough(0), new Coverage(0, 0)), segment.hours().get(hour));
 			}
 		}
 	}

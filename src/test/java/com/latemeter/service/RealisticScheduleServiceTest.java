@@ -273,8 +273,9 @@ class RealisticScheduleServiceTest {
 
 	@Test
 	void expectedTimeWrapsAroundMidnightBothWays() {
-		RealisticArrival early = new RealisticArrival(TRAM_5, null, ServiceTime.parse("00:00:30"), ok(3, min(-1)));
-		RealisticArrival late = new RealisticArrival(TRAM_5, null, ServiceTime.parse("23:58:00"), few(1, min(5)));
+		RealisticArrival early = new RealisticArrival(TRAM_5, null, ServiceTime.parse("00:00:30"), ok(3, min(-1)),
+				null);
+		RealisticArrival late = new RealisticArrival(TRAM_5, null, ServiceTime.parse("23:58:00"), few(1, min(5)), null);
 
 		assertEquals(Optional.of(LocalTime.of(23, 59, 30)), early.expected());
 		assertEquals(Optional.of(LocalTime.of(0, 3)), late.expected());

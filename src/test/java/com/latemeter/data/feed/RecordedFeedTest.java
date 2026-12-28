@@ -18,6 +18,8 @@ import java.util.zip.GZIPOutputStream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 
 import ch.qos.logback.classic.Level;
@@ -131,11 +133,13 @@ class RecordedFeedTest {
 		assertTrue(e.getMessage().contains("latemeter.record.enabled"), e.getMessage());
 	}
 
-	@Test
-	void aBrokenLineStopsTheReplayAndNamesTheFile() throws IOException {
+	@ParameterizedTest
+	@ValueSource(strings = { "not a download", "null", "{}", "{\"downloadedAt\":\"2026-12-21T08:00:00Z\"}",
+			"{\"vehicles\":[]}" })
+	void aBrokenLineStopsTheReplayAndNamesTheFile(String brokenLine) throws IOException {
 		Path file = folder.resolve("snapshots-2026-12-21T10-00-00.jsonl.gz");
 		try (OutputStream out = new GZIPOutputStream(Files.newOutputStream(file))) {
-			out.write("{\"downloadedAt\":\"2026-12-21T08:00:00Z\",\"vehicles\":[]}\nnot a download\n"
+			out.write(("{\"downloadedAt\":\"2026-12-21T08:00:00Z\",\"vehicles\":[]}\n" + brokenLine + "\n")
 					.getBytes(StandardCharsets.UTF_8));
 		}
 
