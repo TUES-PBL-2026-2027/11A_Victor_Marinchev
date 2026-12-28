@@ -50,9 +50,10 @@ kubernetes.io/docs, docs.docker.com, docs.github.com/actions.
 - Arrival at stop N: the first snapshot in which stop_id changes from N to N+1, at the
   vehicle's timestamp; only a change actually seen counts (60 s limit). Not the first or
   last stop. Feed every 15 s. Details: DECISIONS.md, step 5.
-- The README must mention three limitations: no delays on days with a special
+- The README must mention four limitations: no delays on days with a special
   timetable (under 5 dates: 29–31 Dec, 1 Jan); no delays for the first and the last stop of a trip;
-  the moment of arrival is known to about 15 seconds.
+  the moment of arrival is known to about 15 seconds; no delays at a stop where the vehicles send no
+  position for over a minute (НДК 1139 on trolleybuses 5 and 7).
 - A duplicate observation (same trip, stop and service date): the first one is kept.
 - Service date: start_date from the feed, otherwise the closest by timetable.
 - Use case 2: by scheduled hour, always 0–23 for both day types; an hour with 0–2
@@ -74,8 +75,8 @@ kubernetes.io/docs, docs.docker.com, docs.github.com/actions.
   file every hour and every start; gtfs-<day>.zip of the tracked lines, the day changing at 04:00.
 - Demo profile (step 9): schema `latemeter_demo`; the whole recording is replayed at startup;
   Clock fixed at the last snapshot (with a test); imports the newest saved GTFS, with the import
-  window = the recorded days (from the day before the first), not today + 7 (with a test). Demo
-  data in the repo at most ~25 MB: 21.12 12:38–28.12 12:30 + gtfs-2026-12-28.zip (12 MB); not in the image.
+  window = the recorded days (from the day before the first), not today + 30 (with a test). Demo
+  data in the repo at most ~25 MB: 21.12 12:38–28.12 12:30 + gtfs-2026-12-28.zip (12 MB in all); not in the image.
 - API (step 7): query parameters are read as text by `RequestParameters`; blank = missing.
   Wrong path → 404 UNKNOWN_LINE/UNKNOWN_STOP (another path under /api/: UNKNOWN_PATH); wrong
   query → 400 INVALID_PARAMETER (with the parameter's name) or INVALID_PERIOD. Defaults: 28 days
@@ -136,4 +137,5 @@ kubernetes.io/docs, docs.docker.com, docs.github.com/actions.
 
 ## Progress
 Steps 1–12 done (9: demo data 21–28.12 in the JAR, not in the image; 12: deployed from CI on 28.12).
-Next: 13 – final review, defence. Details: docs/STATUS.md
+Step 13 (final review, defence) in 7 parts, each its own commit: 1 documents – done; next: 2 – small
+clean-ups in the code. Details: docs/STATUS.md

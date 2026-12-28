@@ -138,6 +138,8 @@ ids. This is a conclusion from the data, not a promise by ЦГМ.
   (replaced on 2026-12-23 – see "Import: services of the next 30 days with at least 5 dates")
 - **The import runs at startup and every day at 04:30.** Reason: ЦГМ publishes the
   timetable at about 03:30, and the 7-day window has to move.
+  (the window replaced on 2026-12-23 – see "Import: services of the next 30 days with at least 5
+  dates"; the daily import stays)
 - **A line without trips is not imported.** Reason: the feed has a second, empty
   trolleybus 6 (TB33).
 
@@ -244,6 +246,8 @@ The evening conclusions hold. The distance is less regular than in the evening, 
 - **The day type and the line of an observation come from `TripRepository.findByIds` and
   `RouteRepository.findAll`.** Rejected: a new query that returns observations together with
   line and day type. Reason: the existing queries stay the only ones that read observations.
+  (partly replaced on 2026-12-23 – see "Realistic timetable: why a trip has no data": a new query,
+  `findByTrips`, reads the observations of a few trips; line and day type still come as above)
 - **The percentile is `latemeter.analysis.percentile` (90).** A value outside 0–100 stops
   the application at startup.
 
@@ -310,10 +314,12 @@ Check on the running application (port 8081), with the data of 19–21 December:
 - **Static files in `src/main/resources/static`, plain JavaScript, served by Spring Boot.**
   Rejected: a framework, npm or a build step. Reason: three views do not need them, and the
   page must run from the same JAR without internet. The page is a client of the API only.
+  (four tabs since step 11, with the delay map at `#map`; the reasons hold)
 - **Chart.js 4.6.3 (the latest 4.x, MIT) is a local copy in `static/vendor`, with its license.**
   The file is taken unchanged from the npm package, whose hash was checked against the registry.
 - **One period for all three tabs, above the tabs.** Rejected: a period in each tab. Reason:
   one filter above everything it applies to; switching tabs then compares the same days.
+  (all four tabs since step 11)
 - **The page sends only what the user has chosen and then shows what the API used.** Empty date
   fields and an untouched day type are left out; the answer fills them in. Reason: the defaults
   (28 days, today's day type) stay in one place, the API.
@@ -333,6 +339,7 @@ Check on the running application (port 8081), with the data of 19–21 December:
 - **The two series use slots 1 and 2 of a colour-blind-checked palette, by day type, not by
   position; the dark theme follows the system.**
 - **The tab is in the address (`#line`, `#stop`, `#ranking`).** Reason: a reload or a link keeps it.
+  (`#map` added in step 11; `#stop/{id}` with the line in "An easier choice of the stop")
 
 Check on the running application (port 8081) in headless Edge, with the data of 19–21 December:
 

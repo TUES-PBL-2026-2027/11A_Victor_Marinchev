@@ -22,13 +22,20 @@ A web page in Bulgarian and English shows them as charts, a map and tables; a RE
 them as JSON. A demo mode replays recorded days, so everything works without internet (the map
 then shows the route without the streets).
 
+Built with Java 21, Spring Boot 4.2 (Web MVC, JDBC with `JdbcClient`, scheduling, Actuator),
+PostgreSQL 17 with Flyway, gtfs-realtime-bindings and JUnit 6; the page is plain JavaScript with
+Chart.js and Leaflet. It runs in Docker and on Kubernetes, deployed by GitHub Actions. The design
+documents are in [docs/](docs/): the project proposal (`LateMeter.pdf`), the E/R model and schema,
+and the decision log [docs/DECISIONS.md](docs/DECISIONS.md).
+
 ## Running it
 
 Requirements: Java 21 and Docker. Maven is not needed: the project uses the Maven Wrapper
-(`./mvnw`; on Windows `mvnw.cmd`).
+(`./mvnw`; on Windows `mvnw.cmd`). Run the commands from the project folder: the application reads
+the password from `.env` there.
 
 ```sh
-cp .env.example .env          # then set POSTGRES_PASSWORD in .env
+cp .env.example .env          # then set POSTGRES_PASSWORD in .env (Windows: copy .env.example .env)
 docker compose up -d postgres # PostgreSQL 17 only
 ./mvnw spring-boot:run
 ```
@@ -62,8 +69,9 @@ docker compose ps             # wait until the app is "healthy": after the impor
 Open http://localhost:8080. The application finds the database by its service name, `postgres`, on
 the network `backend`. The data is in the volume `latemeter-data` and stays after
 `docker compose down`; only `docker compose down -v` deletes it. `APP_PORT` and `POSTGRES_HOST_PORT` in
-`.env` change the ports on this machine, for example for a second copy:
+`.env` change the ports of the Compose containers on this machine, for example for a second copy:
 `docker compose -p latemeter-check up -d` with other ports has its own containers, network and volume.
+`./mvnw spring-boot:run` and the integration tests always use the database on port 5432.
 
 ## Running on Kubernetes
 
@@ -83,11 +91,13 @@ Docker Compose:
 
 The password is in no file of the repository: `k8s/secret.env` is ignored by Git. The image is pulled
 from GitHub Container Registry, where the package is private, with the Secret `ghcr-pull`, created by
-hand once, with a personal access token (classic) that has only `read:packages`:
+hand once, with a personal access token (classic) that has only `read:packages`. So these steps need a
+GitHub account with read access to the package of the organization; without it, use Docker Compose
+above, which builds the same image locally.
 
 ```sh
 cp k8s/secret.env.example k8s/secret.env     # then set POSTGRES_PASSWORD, a new one
-kubectl create namespace latemeter
+kubectl apply -f k8s/namespace.yaml
 kubectl -n latemeter create secret docker-registry ghcr-pull --docker-server=ghcr.io \
   --docker-username=<GitHub user> --docker-password=<token with read:packages>
 kubectl apply -k k8s
@@ -111,9 +121,11 @@ recorded vehicle positions through the normal collection at startup, and treats 
 recorded day as "today". It imports the services that ran on the recorded days, not those of
 the next 30 days, so that the trips of the first recorded days are known:
 
+From the project folder, with `.env` as in "Running it":
+
 ```sh
 docker compose up -d postgres
-./mvnw package
+./mvnw package                # also runs the unit tests; -DskipTests leaves them out
 java -jar target/latemeter-0.0.1-SNAPSHOT.jar --spring.profiles.active=demo --server.port=8081
 ```
 
@@ -143,28 +155,75 @@ stopped with Ctrl+C and started again at any time. To replay such a folder:
 ## Architecture
 
 ```
-  api (REST)    scheduler (timers, startup)
-        \          /
-         v        v
-          service          business logic: detection, import, statistics
-             |
-             v
-           data            repositories (Spring JDBC) and feeds (GTFS, GTFS Realtime)
+        browser: the page (static HTML + JavaScript, Chart.js, Leaflet)
+                      |  HTTP, JSON
+                      v
+     api (REST controllers)        scheduler (timers, import at startup, demo replay)
+                      \                /
+                       v              v
+     service           business logic: collection, timetable import, the four analyses
+                       |      uses service.estimation (Strategy: median or percentile)
+                       v
+     data              repositories: interfaces + Spring JDBC      feeds: GTFS, GTFS Realtime,
+                       |                                             recordings (Adapter)
+                       v                                             |
+              PostgreSQL (Flyway creates the tables)        ЦГМ: gtfs.sofiatraffic.bg
 
-  model: plain records used by all layers      config: creates and wires the objects
+  model: plain records used by all layers          config: creates and wires the objects
 ```
 
-A layer only calls the layer below it. The delay is computed in one place,
-`ArrivalObservation.delay()`, never in SQL; the median and the percentile are computed in Java.
+A layer only calls the layer below it: the controllers and the scheduler only read a request or a
+timer and call a service; the services hold the rules and know the repositories and feeds only by
+their interfaces; all SQL is in `data.repository.jdbc`. The page is a client of the API and holds no
+rules. The delay is computed in one place, `ArrivalObservation.delay()`, never in SQL; the median and
+the percentile are computed in Java. The unit tests replace the JDBC repositories with in-memory
+ones, which shows that the database can be replaced without touching the business logic.
 
-Two design patterns from [refactoring.guru](https://refactoring.guru/design-patterns):
+## Design patterns
 
-- **Strategy**: `DelayEstimator` with `MedianDelayEstimator` and `PercentileDelayEstimator`.
-  `RealisticScheduleService` uses whichever estimator it is given; `StopController` chooses it
-  by the `mode` parameter.
-- **Adapter**: the service layer only knows `RealtimeFeed`. `GtfsRealtimeFeedAdapter` adapts
-  `GtfsRealtimeClient` (the protobuf feed of ЦГМ); `RecordedFeed` adapts `RecordingReader`
-  (a recording) for the demo. The collection cannot tell them apart.
+Two patterns from [refactoring.guru](https://refactoring.guru/design-patterns), each where it solves a
+problem of this project.
+
+### Strategy: how many delays become one number
+
+- **Problem.** The "typical delay" can be computed in more than one way. An average is pulled away by
+  one breakdown; a passenger in a hurry wants a cautious estimate ("on time in 9 out of 10 cases").
+  The passenger chooses between the two on the page while the program runs, and four analyses need
+  an estimate.
+- **Pattern.** The strategy is the interface `DelayEstimator` (`estimate(delays)`), with two concrete
+  strategies: `MedianDelayEstimator` and `PercentileDelayEstimator` (nearest rank; 90 from
+  `latemeter.analysis.percentile`). `RealisticScheduleService` is the context: it gets an estimator
+  from its caller and only calls it. `StopController` is the client: it chooses the bean by the
+  `mode=median|percentile` parameter.
+- **Why it fits.** Only the rule changes; the grouping by trip, the minimum number of days and the
+  status stay the same. Without the pattern every analysis would need an `if (mode == ...)`; with it a
+  new rule, such as a trimmed mean, is one new class and one bean, and no service changes. The line
+  statistics, the ranking and the heat map are given the median the same way.
+- **Where.** [service/estimation/](src/main/java/com/latemeter/service/estimation/) (the interface and
+  both strategies); the beans in [config/AnalysisConfig.java](src/main/java/com/latemeter/config/AnalysisConfig.java);
+  the context [service/RealisticScheduleService.java](src/main/java/com/latemeter/service/RealisticScheduleService.java);
+  the client [api/StopController.java](src/main/java/com/latemeter/api/StopController.java); also used by
+  `DelayStatisticsService`, `LineRankingService` and `SegmentDelayService`.
+
+### Adapter: the vehicle positions of ЦГМ in the project's model
+
+- **Problem.** The vehicle positions come in ЦГМ's format: GTFS Realtime in Protocol Buffers, read
+  with the classes of a library. If those classes reached the business logic, a change at ЦГМ or in
+  the library would break the detection of arrivals. The demo needs a second source with an interface
+  of its own: downloads recorded into files.
+- **Pattern.** The target is `RealtimeFeed`: `fetch()` returns the model's `VehicleSnapshot`s.
+  `GtfsRealtimeFeedAdapter` adapts `GtfsRealtimeClient` (the adaptee, which downloads the protobuf
+  feed) and translates every vehicle; `RecordedFeed` adapts `RecordingReader` (the adaptee, which
+  reads a recording) and returns the next recorded download at every call. The client is
+  `ArrivalCollector`, which knows only `RealtimeFeed`.
+- **Why it fits.** Two interfaces that the project cannot change, the library's and the recording's,
+  must look like the one the collection expects. The collection and the detection, and their tests,
+  are the same for live data and for the demo, and the protobuf classes never leave the data layer.
+- **Where.** [data/feed/](src/main/java/com/latemeter/data/feed/): `RealtimeFeed`, `GtfsRealtimeFeedAdapter`,
+  `GtfsRealtimeClient`, `RecordedFeed`, `RecordingReader`; the adapter is chosen in
+  [config/CollectionConfig.java](src/main/java/com/latemeter/config/CollectionConfig.java) (live) and
+  [config/DemoConfig.java](src/main/java/com/latemeter/config/DemoConfig.java) (the `demo` profile); the
+  client is [service/ArrivalCollector.java](src/main/java/com/latemeter/service/ArrivalCollector.java).
 
 The reasons behind these and other decisions are in [docs/DECISIONS.md](docs/DECISIONS.md).
 

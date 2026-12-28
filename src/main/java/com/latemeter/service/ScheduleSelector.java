@@ -50,8 +50,8 @@ public class ScheduleSelector {
 	}
 
 	/**
-	 * The demo: services that run on the recorded days. "Today + 7 days" from the end of a
-	 * recording would leave out the services of its first days.
+	 * The demo: services that run on the recorded days. The normal 30-day window from the end
+	 * of a recording would leave out the services of its first days.
 	 */
 	public static ScheduleSelector forDays(Collection<LineKey> trackedLines, DateRange days) {
 		return new ScheduleSelector(trackedLines, () -> days);
